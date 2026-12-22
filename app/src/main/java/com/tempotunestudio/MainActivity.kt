@@ -6,6 +6,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.isVisible
 import androidx.core.os.bundleOf
 import androidx.navigation.fragment.NavHostFragment
 import androidx.navigation.navOptions
@@ -31,6 +32,10 @@ class MainActivity : AppCompatActivity() {
         val navHost = supportFragmentManager
             .findFragmentById(R.id.nav_host_fragment) as NavHostFragment
         setupActionBarWithNavController(navHost.navController)
+        // Home shows the logo and name itself
+        navHost.navController.addOnDestinationChangedListener { _, destination, _ ->
+            binding.appBar.isVisible = destination.id != R.id.homeFragment
+        }
 
         // After a rotation the editor is restored, so the share is already open
         if (savedInstanceState == null) openSharedMedia(intent)

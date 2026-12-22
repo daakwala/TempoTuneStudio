@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import kotlin.math.roundToInt
 
 class EditorViewModel(private val app: Application) : AndroidViewModel(app) {
 
@@ -98,6 +99,18 @@ class EditorViewModel(private val app: Application) : AndroidViewModel(app) {
 
     fun setPitch(semitones: Float) { _pitch.value = semitones }
     fun setTempo(multiplier: Float) { _tempo.value = multiplier }
+
+    /** Moves pitch by [steps] half semitones, staying in range. */
+    fun stepPitch(steps: Int) {
+        val halves = (_pitch.value * 2).roundToInt() + steps
+        _pitch.value = halves.coerceIn(-24, 24) / 2f
+    }
+
+    /** Moves tempo by [steps] percent, staying in range. */
+    fun stepTempo(steps: Int) {
+        val percent = (_tempo.value * 100).roundToInt() + steps
+        _tempo.value = percent.coerceIn(50, 200) / 100f
+    }
 
     fun exportVideo() {
         val source = _localVideoPath.value ?: run {

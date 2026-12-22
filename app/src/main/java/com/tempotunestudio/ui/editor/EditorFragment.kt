@@ -9,6 +9,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Toast
+import androidx.annotation.OptIn
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
@@ -17,14 +18,17 @@ import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.core.view.isInvisible
+import androidx.core.view.isVisible
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.navigation.fragment.findNavController
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.google.android.material.slider.Slider
 import com.tempotunestudio.R
 import com.tempotunestudio.databinding.FragmentEditorBinding
 import com.tempotunestudio.export.ExportManager
@@ -32,6 +36,7 @@ import com.tempotunestudio.processing.ProcessingState
 import com.tempotunestudio.processing.semitonesToPitchFactor
 import com.tempotunestudio.utils.FileUtils
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 class EditorFragment : Fragment() {
 
@@ -67,8 +72,7 @@ class EditorFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
 
         setupPlayer()
-        setupSliders()
-        setupButtons()
+        setupControls()
         observeState()
 
         // After a rotation, a failed load is already on show, so do not start it again
@@ -92,9 +96,22 @@ class EditorFragment : Fragment() {
         player = ExoPlayer.Builder(requireContext()).build().apply {
             addListener(object : Player.Listener {
                 override fun onPlayerError(error: PlaybackException) = showPlayerError()
+
+                override fun onPlaybackStateChanged(state: Int) {
+                    if (state == Player.STATE_READY && _binding != null) showLength()
+                }
             })
         }
         binding.playerView.player = player
+        hideUnusedPlayerButtons()
+    }
+
+    /** There is one video, and the player's own speed menu would fight the tempo slider. */
+    @OptIn(UnstableApi::class)
+    private fun hideUnusedPlayerButtons() = with(binding.playerView) {
+        setShowPreviousButton(false)
+        setShowNextButton(false)
+        findViewById<View>(androidx.media3.ui.R.id.exo_settings)?.isVisible = false
     }
 
     /** Also called from onStart, for an error that arrived while the screen was hidden. */
@@ -121,31 +138,50 @@ class EditorFragment : Fragment() {
         ContextCompat.checkSelfPermission(requireContext(), permission) !=
             PackageManager.PERMISSION_GRANTED
 
-    private fun setupSliders() {
-        binding.sliderPitch.addOnChangeListener(Slider.OnChangeListener { _, value, _ ->
-            viewModel.setPitch(value)
-            val label = if (value >= 0) "+%.1f st".format(value) else "%.1f st".format(value)
-            binding.tvPitchValue.text = label
-        })
+    private fun setupControls() = with(binding.controls) {
+        sliderPitch.addOnChangeListener { _, value, fromUser -> if (fromUser) viewModel.setPitch(value) }
+        sliderTempo.addOnChangeListener { _, value, fromUser ->
+            if (fromUser) viewModel.setTempo((value * 100).roundToInt() / 100f)
+        }
+        sliderPitch.setLabelFormatter { getString(R.string.pitch_spoken, formatPitch(it)) }
+        sliderTempo.setLabelFormatter { getString(R.string.tempo_value, (it * 100).roundToInt()) }
 
-        binding.sliderTempo.addOnChangeListener(Slider.OnChangeListener { _, value, _ ->
-            viewModel.setTempo(value)
-            binding.tvTempoValue.text = "%.0f%%".format(value * 100)
-        })
+        btnPitchDown.setOnStepListener { viewModel.stepPitch(-1) }
+        btnPitchUp.setOnStepListener { viewModel.stepPitch(1) }
+        btnTempoDown.setOnStepListener { viewModel.stepTempo(-1) }
+        btnTempoUp.setOnStepListener { viewModel.stepTempo(1) }
+        btnResetPitch.setOnClickListener { viewModel.setPitch(0f) }
+        btnResetTempo.setOnClickListener { viewModel.setTempo(1f) }
+
+        binding.exportBar.btnExport.setOnClickListener { startExport() }
+        binding.exportBar.btnCancelExport.setOnClickListener { viewModel.cancelExport() }
     }
 
-    private fun setupButtons() {
-        binding.btnExport.setOnClickListener { startExport() }
-        binding.btnCancelExport.setOnClickListener { viewModel.cancelExport() }
+    private fun showPitch(semitones: Float) = with(binding.controls) {
+        sliderPitch.value = semitones
+        tvPitchValue.text = getString(R.string.pitch_value, formatPitch(semitones))
+        btnResetPitch.isInvisible = semitones == 0f
+    }
 
-        binding.btnResetPitch.setOnClickListener {
-            binding.sliderPitch.value = 0f
-            viewModel.setPitch(0f)
-        }
+    private fun showTempo(tempo: Float) = with(binding.controls) {
+        sliderTempo.value = tempo
+        tvTempoValue.text = getString(R.string.tempo_value, (tempo * 100).roundToInt())
+        btnResetTempo.isInvisible = tempo == 1f
+        showLength()
+    }
 
-        binding.btnResetTempo.setOnClickListener {
-            binding.sliderTempo.value = 1f
-            viewModel.setTempo(1f)
+    /** Shows how long the exported video will be, unless progress is on show. */
+    private fun showLength() {
+        if (viewModel.processingState.value !is ProcessingState.Idle) return
+        val original = player?.duration?.takeIf { it != C.TIME_UNSET && it > 0 }
+        val tempo = viewModel.tempo.value
+        binding.exportBar.tvStatus.text = when {
+            original == null -> ""
+            tempo == 1f -> getString(R.string.length_same, formatLength(original))
+            else -> getString(
+                R.string.length_changed,
+                formatLength(original), formatLength((original / tempo).toLong())
+            )
         }
     }
 
@@ -174,9 +210,10 @@ class EditorFragment : Fragment() {
             }
         }
 
-        // Keep preview pitch/tempo in sync with sliders
+        // The view model holds the values; the controls and the preview follow it
         viewLifecycleOwner.lifecycleScope.launch {
             viewModel.pitch.collect { semitones ->
+                showPitch(semitones)
                 val pitchFactor = semitonesToPitchFactor(semitones)
                 val currentSpeed = viewModel.tempo.value
                 player?.playbackParameters = PlaybackParameters(currentSpeed, pitchFactor)
@@ -185,6 +222,7 @@ class EditorFragment : Fragment() {
 
         viewLifecycleOwner.lifecycleScope.launch {
             viewModel.tempo.collect { speed ->
+                showTempo(speed)
                 val semitones = viewModel.pitch.value
                 val pitchFactor = semitonesToPitchFactor(semitones)
                 player?.playbackParameters = PlaybackParameters(speed, pitchFactor)
@@ -214,40 +252,39 @@ class EditorFragment : Fragment() {
         }
     }
 
-    private fun showIdle() {
-        binding.progressBar.visibility = View.GONE
-        binding.tvStatus.visibility = View.GONE
-        binding.btnCancelExport.visibility = View.GONE
-        binding.btnExport.visibility = View.VISIBLE
-        binding.btnExport.isEnabled = viewModel.localVideoPath.value != null
+    private fun showIdle() = with(binding.exportBar) {
+        progressBar.isInvisible = true
+        btnCancelExport.isVisible = false
+        btnExport.isVisible = true
+        btnExport.isEnabled = viewModel.localVideoPath.value != null
         setControlsEnabled(true)
+        showLength()
     }
 
     private fun showDownloading(progress: Int) {
-        showBusy(progress, "Downloading… $progress%")
+        showBusy(progress, getString(R.string.downloading, progress))
     }
 
     private fun showProcessing(progress: Int, message: String) {
         showBusy(progress, message)
-        binding.btnExport.visibility = View.GONE
-        binding.btnCancelExport.visibility = View.VISIBLE
+        binding.exportBar.btnExport.isVisible = false
+        binding.exportBar.btnCancelExport.isVisible = true
     }
 
-    private fun showBusy(progress: Int, message: String) {
-        binding.progressBar.visibility = View.VISIBLE
-        binding.progressBar.progress = progress
-        binding.tvStatus.visibility = View.VISIBLE
-        binding.tvStatus.text = message
-        binding.btnExport.isEnabled = false
+    private fun showBusy(progress: Int, message: String) = with(binding.exportBar) {
+        progressBar.isInvisible = false
+        progressBar.progress = progress
+        tvStatus.text = message
+        btnExport.isEnabled = false
         setControlsEnabled(false)
     }
 
-    private fun setControlsEnabled(enabled: Boolean) {
-        binding.controlsCard.alpha = if (enabled) 1f else 0.5f
-        binding.sliderPitch.isEnabled = enabled
-        binding.sliderTempo.isEnabled = enabled
-        binding.btnResetPitch.isEnabled = enabled
-        binding.btnResetTempo.isEnabled = enabled
+    private fun setControlsEnabled(enabled: Boolean) = with(binding.controls) {
+        root.alpha = if (enabled) 1f else 0.5f
+        listOf(
+            sliderPitch, btnPitchDown, btnPitchUp, btnResetPitch,
+            sliderTempo, btnTempoDown, btnTempoUp, btnResetTempo
+        ).forEach { it.isEnabled = enabled }
     }
 
     private fun showSuccess(outputUri: Uri) {

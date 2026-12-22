@@ -207,6 +207,28 @@ class EditorViewModelTest {
         assertEquals(1f, viewModel.tempo.value)
     }
 
+    // ── − and + buttons ──────────────────────────────────────────────────────
+
+    @Test
+    fun `pitch steps by half a semitone and stops at the ends`() = runTest {
+        viewModel.stepPitch(1)
+        assertEquals(0.5f, viewModel.pitch.value)
+        viewModel.setPitch(-12f)
+        viewModel.stepPitch(-1)
+        assertEquals(-12f, viewModel.pitch.value)
+    }
+
+    @Test
+    fun `tempo steps by exactly 1 percent and stops at the ends`() = runTest {
+        repeat(7) { viewModel.stepTempo(1) }
+        assertEquals(1.07f, viewModel.tempo.value)
+        repeat(7) { viewModel.stepTempo(-1) }
+        assertEquals(1f, viewModel.tempo.value)
+        viewModel.setTempo(2f)
+        viewModel.stepTempo(1)
+        assertEquals(2f, viewModel.tempo.value)
+    }
+
     // ── Load local video ─────────────────────────────────────────────────────
 
     @Test
