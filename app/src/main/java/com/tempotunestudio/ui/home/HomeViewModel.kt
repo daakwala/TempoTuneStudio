@@ -19,6 +19,8 @@ class HomeViewModel : ViewModel() {
     fun validateUrl(url: String) {
         _urlState.value = when {
             url.isBlank() -> UrlState.Empty
+            // Still typing "http://" or "https://", so it is too early to complain
+            "http://".startsWith(url) || "https://".startsWith(url) -> UrlState.Empty
             !url.startsWith("http://") && !url.startsWith("https://") ->
                 UrlState.Invalid("URL must start with http:// or https://")
             !url.contains(".") -> UrlState.Invalid("Enter a valid URL")
