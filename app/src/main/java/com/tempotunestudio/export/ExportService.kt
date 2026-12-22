@@ -13,6 +13,7 @@ import android.content.pm.ServiceInfo
 import android.net.Uri
 import android.os.Build
 import android.os.IBinder
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import com.tempotunestudio.MainActivity
@@ -78,10 +79,8 @@ class ExportService : Service() {
                 if (ExportManager.isRunning) ExportManager.clear()
                 throw e
             } catch (e: Exception) {
-                finish(
-                    request,
-                    ProcessingState.Error(getString(R.string.error_export_failed, e.message))
-                )
+                Log.e(TAG, "Export failed", e)
+                finish(request, ProcessingState.Error(getString(R.string.error_export_failed)))
             } finally {
                 workingFile?.delete()
                 ServiceCompat.stopForeground(this@ExportService, ServiceCompat.STOP_FOREGROUND_REMOVE)
@@ -202,6 +201,7 @@ class ExportService : Service() {
     )
 
     companion object {
+        private const val TAG = "ExportService"
         private const val CHANNEL_ID = "exports"
         private const val PROGRESS_ID = 1
         private const val RESULT_ID = 2

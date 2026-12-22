@@ -158,7 +158,7 @@ class VideoProcessor(private val context: Context) {
                         exportResult: ExportResult,
                         exportException: ExportException
                     ) {
-                        continuation.resumeWithException(IOException(exportException.message))
+                        continuation.resumeWithException(IOException(exportException))
                     }
                 })
                 .build()

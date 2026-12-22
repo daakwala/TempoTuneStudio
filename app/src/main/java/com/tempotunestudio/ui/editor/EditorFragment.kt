@@ -101,7 +101,8 @@ class EditorFragment : Fragment() {
     private fun showPlayerError() {
         // Releasing the player can report an error after the screen has gone
         if (_binding == null || !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return
-        showLoadError(getString(R.string.error_cannot_play), canRetry = false)
+        // Video decoders can fail for a moment, for example while the screen rotates
+        showLoadError(getString(R.string.error_cannot_play)) { player?.prepare() }
     }
 
     private fun startExport() {
@@ -200,8 +201,9 @@ class EditorFragment : Fragment() {
                         is ProcessingState.LoadFailed -> {
                             showIdle()
                             // Only a link can work the second time
+                            val isLink = arguments?.getString("videoUrl") != null
                             showLoadError(
-                                state.message, canRetry = arguments?.getString("videoUrl") != null
+                                state.message, onRetry = if (isLink) ::loadFromArguments else null
                             )
                         }
                     }
@@ -262,14 +264,14 @@ class EditorFragment : Fragment() {
     }
 
     /** There is nothing to edit, so offer the way back instead of a dead player. */
-    private fun showLoadError(message: String, canRetry: Boolean) {
+    private fun showLoadError(message: String, onRetry: (() -> Unit)?) {
         val builder = MaterialAlertDialogBuilder(requireContext())
             .setTitle(R.string.error_cannot_load)
             .setMessage(message)
             .setCancelable(false)
             .setNegativeButton(R.string.btn_back) { _, _ -> findNavController().navigateUp() }
-        if (canRetry) {
-            builder.setPositiveButton(R.string.btn_try_again) { _, _ -> loadFromArguments() }
+        if (onRetry != null) {
+            builder.setPositiveButton(R.string.btn_try_again) { _, _ -> onRetry() }
         }
         showDialog(builder)
     }

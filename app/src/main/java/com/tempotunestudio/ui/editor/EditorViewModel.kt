@@ -2,6 +2,7 @@ package com.tempotunestudio.ui.editor
 
 import android.app.Application
 import android.net.Uri
+import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.tempotunestudio.R
@@ -112,8 +113,9 @@ class EditorViewModel(private val app: Application) : AndroidViewModel(app) {
                     ProcessingState.Error(app.getString(R.string.error_export_running))
             }
         } catch (e: RuntimeException) {
+            Log.e("EditorViewModel", "Could not start the export", e)
             _processingState.value =
-                ProcessingState.Error(app.getString(R.string.error_export_failed, e.message))
+                ProcessingState.Error(app.getString(R.string.error_export_failed))
         }
     }
 

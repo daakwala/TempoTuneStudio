@@ -29,7 +29,7 @@
     <string name="error_storage_permission">Allow storage access to save the video to your gallery</string>
     <string name="error_no_video">No video loaded</string>
     <string name="error_export_running">Another export is still running</string>
-    <string name="error_export_failed">Export failed: %1$s</string>
+    <string name="error_export_failed">The export didn\'t finish. Try again, or try a different file.</string>
     <string name="error_export_timeout">Android stopped the export because it ran too long</string>
     <string name="export_channel">Exports</string>
     <string name="export_starting">Starting…</string>
