@@ -161,6 +161,8 @@ class EditorFragment : Fragment() {
                             .isAtLeast(Lifecycle.State.STARTED)
                         playWhenReady = visible && viewModel.playWhenReady
                     }
+                    // The state was already Idle while the file was checked, so it is not sent again
+                    if (viewModel.processingState.value is ProcessingState.Idle) showIdle()
                 }
             }
         }
