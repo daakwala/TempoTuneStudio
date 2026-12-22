@@ -91,12 +91,17 @@ class EditorFragment : Fragment() {
     private fun setupPlayer() {
         player = ExoPlayer.Builder(requireContext()).build().apply {
             addListener(object : Player.Listener {
-                override fun onPlayerError(error: PlaybackException) {
-                    showLoadError(getString(R.string.error_cannot_play), canRetry = false)
-                }
+                override fun onPlayerError(error: PlaybackException) = showPlayerError()
             })
         }
         binding.playerView.player = player
+    }
+
+    /** Also called from onStart, for an error that arrived while the screen was hidden. */
+    private fun showPlayerError() {
+        // Releasing the player can report an error after the screen has gone
+        if (_binding == null || !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return
+        showLoadError(getString(R.string.error_cannot_play), canRetry = false)
     }
 
     private fun startExport() {
@@ -281,6 +286,7 @@ class EditorFragment : Fragment() {
     override fun onStart() {
         super.onStart()
         player?.playWhenReady = viewModel.playWhenReady
+        if (player?.playerError != null) view?.post { showPlayerError() }
     }
 
     override fun onStop() {

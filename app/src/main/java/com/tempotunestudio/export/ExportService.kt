@@ -43,10 +43,7 @@ class ExportService : Service() {
         when (intent?.action) {
             ACTION_START -> {
                 createChannel()
-                ServiceCompat.startForeground(
-                    this, PROGRESS_ID, progressNotification(0, getString(R.string.export_starting)),
-                    foregroundType()
-                )
+                showInForeground(progressNotification(0, getString(R.string.export_starting)))
                 if (job?.isActive != true) startExport(intent.toRequest())
             }
             ACTION_CANCEL -> {
@@ -121,10 +118,20 @@ class ExportService : Service() {
         super.onDestroy()
     }
 
-    private fun foregroundType(): Int = when {
-        Build.VERSION.SDK_INT >= 35 -> ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING
-        Build.VERSION.SDK_INT >= 29 -> ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
-        else -> 0
+    /**
+     * Calls the platform directly: ServiceCompat in androidx.core 1.13 drops the
+     * media processing type, which crashes the app on Android 15 and later.
+     */
+    private fun showInForeground(notification: Notification) {
+        when {
+            Build.VERSION.SDK_INT >= 35 -> startForeground(
+                PROGRESS_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING
+            )
+            Build.VERSION.SDK_INT >= 29 -> startForeground(
+                PROGRESS_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+            )
+            else -> startForeground(PROGRESS_ID, notification)
+        }
     }
 
     private fun createChannel() {
