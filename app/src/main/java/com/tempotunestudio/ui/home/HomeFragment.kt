@@ -1,5 +1,6 @@
 package com.tempotunestudio.ui.home
 
+import android.graphics.Rect
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -73,6 +74,11 @@ class HomeFragment : Fragment() {
             }
         }
 
+        // Android scrolls only the text box above the keyboard, so bring the button along
+        binding.root.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
+            if (bottom - top < oldBottom - oldTop) view.post { showLoadButton() }
+        }
+
         binding.btnLoad.setOnClickListener {
             val url = binding.etUrl.text?.toString()?.trim() ?: return@setOnClickListener
             val bundle = Bundle().apply { putString("videoUrl", url) }
@@ -94,6 +100,11 @@ class HomeFragment : Fragment() {
     private fun setValidating(active: Boolean) {
         binding.btnPickFile.isEnabled = !active
         binding.layoutValidating.visibility = if (active) View.VISIBLE else View.GONE
+    }
+
+    private fun showLoadButton() {
+        val button = _binding?.takeIf { it.etUrl.hasFocus() }?.btnLoad ?: return
+        button.requestRectangleOnScreen(Rect(0, 0, button.width, button.height))
     }
 
     override fun onDestroyView() {
