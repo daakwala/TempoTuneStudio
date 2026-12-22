@@ -2,8 +2,10 @@ package com.tempotunestudio.processing
 
 import android.content.Context
 import android.net.Uri
+import androidx.annotation.OptIn
 import androidx.media3.common.MediaItem
 import androidx.media3.common.audio.SonicAudioProcessor
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.SpeedChangeEffect
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
@@ -13,10 +15,13 @@ import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
+import com.tempotunestudio.R
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import okhttp3.MediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
@@ -25,8 +30,8 @@ import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
-import kotlin.math.pow
 
+@OptIn(UnstableApi::class)
 class VideoProcessor(private val context: Context) {
 
     private val httpClient = OkHttpClient.Builder()
@@ -34,37 +39,62 @@ class VideoProcessor(private val context: Context) {
         .readTimeout(120, TimeUnit.SECONDS)
         .build()
 
+    /**
+     * Downloads a direct media link to the cache. Fails if the link leads to a web page
+     * instead of a media file. Cancelling the coroutine stops the download.
+     */
     suspend fun downloadVideo(
         url: String,
         onProgress: (Int) -> Unit
     ): String = withContext(Dispatchers.IO) {
-        val request = Request.Builder().url(url).build()
-        val response = httpClient.newCall(request).execute()
+        val call = httpClient.newCall(Request.Builder().url(url).build())
+        // Blocking reads ignore coroutine cancellation, so cancel the call itself.
+        val canceller = launch {
+            try {
+                awaitCancellation()
+            } finally {
+                call.cancel()
+            }
+        }
+        val outputFile = File(context.cacheDir, "$DOWNLOAD_PREFIX${System.currentTimeMillis()}.mp4")
 
-        if (!response.isSuccessful) throw IOException("HTTP ${response.code}: ${response.message}")
+        try {
+            call.execute().use { response ->
+                if (!response.isSuccessful) {
+                    throw IOException(context.getString(R.string.error_http, response.code))
+                }
+                val body = response.body ?: throw IOException("Empty response body")
+                if (isWebPage(body.contentType())) {
+                    throw IOException(context.getString(R.string.error_web_page))
+                }
+                val contentLength = body.contentLength()
 
-        val body = response.body ?: throw IOException("Empty response body")
-        val contentLength = body.contentLength()
-
-        val outputFile = File(context.cacheDir, "input_${System.currentTimeMillis()}.mp4")
-
-        body.byteStream().use { inputStream ->
-            FileOutputStream(outputFile).use { outputStream ->
-                val buffer = ByteArray(8 * 1024)
-                var bytesRead = 0L
-                var bytes: Int
-                while (inputStream.read(buffer).also { bytes = it } != -1) {
-                    outputStream.write(buffer, 0, bytes)
-                    bytesRead += bytes
-                    if (contentLength > 0) {
-                        onProgress((bytesRead * 100 / contentLength).toInt().coerceIn(0, 100))
+                body.byteStream().use { inputStream ->
+                    FileOutputStream(outputFile).use { outputStream ->
+                        val buffer = ByteArray(8 * 1024)
+                        var bytesRead = 0L
+                        var bytes: Int
+                        while (inputStream.read(buffer).also { bytes = it } != -1) {
+                            outputStream.write(buffer, 0, bytes)
+                            bytesRead += bytes
+                            if (contentLength > 0) {
+                                onProgress((bytesRead * 100 / contentLength).toInt().coerceIn(0, 100))
+                            }
+                        }
                     }
                 }
             }
+            outputFile.absolutePath
+        } catch (e: Throwable) {
+            outputFile.delete()
+            throw e
+        } finally {
+            canceller.cancel()
         }
-
-        outputFile.absolutePath
     }
+
+    private fun isWebPage(type: MediaType?): Boolean =
+        type != null && (type.subtype == "html" || type.subtype == "xhtml+xml")
 
     suspend fun processVideo(
         inputPath: String,
@@ -72,12 +102,12 @@ class VideoProcessor(private val context: Context) {
         pitchSemitones: Float,
         onProgress: (Int, String) -> Unit
     ): String = withContext(Dispatchers.Main) {
-        val outputDir = context.getExternalFilesDir(null) ?: context.filesDir
+        val outputDir = exportDir().apply { mkdirs() }
         val outputFile = File(outputDir, "TempoTuneStudio_${System.currentTimeMillis()}.mp4")
 
         onProgress(5, "Preparing export…")
 
-        val pitchShift = 2.0.pow(pitchSemitones / 12.0).toFloat()
+        val pitchShift = semitonesToPitchFactor(pitchSemitones)
 
         val sonicProcessor = SonicAudioProcessor().apply {
             if (tempo != 1.0f) setSpeed(tempo)
@@ -103,7 +133,21 @@ class VideoProcessor(private val context: Context) {
             .setEffects(effects)
             .build()
 
-        suspendCancellableCoroutine { continuation ->
+        try {
+            runTransformer(editedMediaItem, outputFile, onProgress)
+        } catch (e: Throwable) {
+            outputFile.delete()
+            throw e
+        }
+    }
+
+    /** Must be called on the main thread, which Transformer uses for its callbacks. */
+    private suspend fun runTransformer(
+        editedMediaItem: EditedMediaItem,
+        outputFile: File,
+        onProgress: (Int, String) -> Unit
+    ): String {
+        return suspendCancellableCoroutine { continuation ->
             val transformer = Transformer.Builder(context)
                 .addListener(object : Transformer.Listener {
                     override fun onCompleted(composition: Composition, exportResult: ExportResult) {
@@ -144,8 +188,16 @@ class VideoProcessor(private val context: Context) {
         }
     }
 
+    private fun exportDir() = File(context.filesDir, "exports")
+
+    /** Deletes downloads and unfinished exports. Do not call while an export is running. */
     fun clearCache() {
-        context.cacheDir.listFiles { f -> f.name.startsWith("input_") }
+        context.cacheDir.listFiles { f -> f.name.startsWith(DOWNLOAD_PREFIX) }
             ?.forEach { it.delete() }
+        exportDir().listFiles()?.forEach { it.delete() }
+    }
+
+    private companion object {
+        const val DOWNLOAD_PREFIX = "input_"
     }
 }

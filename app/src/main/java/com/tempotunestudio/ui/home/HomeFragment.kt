@@ -1,7 +1,5 @@
 package com.tempotunestudio.ui.home
 
-import android.media.MediaMetadataRetriever
-import android.net.Uri
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -15,6 +13,7 @@ import androidx.navigation.fragment.findNavController
 import com.google.android.material.snackbar.Snackbar
 import com.tempotunestudio.R
 import com.tempotunestudio.databinding.FragmentHomeBinding
+import com.tempotunestudio.processing.MediaValidator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -29,7 +28,8 @@ class HomeFragment : Fragment() {
         if (uri == null) return@registerForActivityResult
         viewLifecycleOwner.lifecycleScope.launch {
             setValidating(true)
-            val error = withContext(Dispatchers.IO) { audioValidationError(uri) }
+            val context = requireContext().applicationContext
+            val error = withContext(Dispatchers.IO) { MediaValidator.audioError(context, uri) }
             setValidating(false)
             if (error != null) {
                 Snackbar.make(binding.root, error, Snackbar.LENGTH_LONG).show()
@@ -94,25 +94,6 @@ class HomeFragment : Fragment() {
     private fun setValidating(active: Boolean) {
         binding.btnPickFile.isEnabled = !active
         binding.layoutValidating.visibility = if (active) View.VISIBLE else View.GONE
-    }
-
-    /**
-     * Returns null if the file has an audio track, or an error string if it does not
-     * (or cannot be read). Must be called on a background thread.
-     */
-    private fun audioValidationError(uri: Uri): String? {
-        val retriever = MediaMetadataRetriever()
-        return try {
-            retriever.setDataSource(requireContext(), uri)
-            val hasAudio = retriever.extractMetadata(
-                MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO
-            ) == "yes"
-            if (hasAudio) null else getString(R.string.error_no_audio)
-        } catch (e: Exception) {
-            getString(R.string.error_unreadable)
-        } finally {
-            retriever.release()
-        }
     }
 
     override fun onDestroyView() {

@@ -3,18 +3,20 @@ package com.tempotunestudio.utils
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
 
 object FileUtils {
 
-    /** Copies the processed file into the public Movies gallery and returns its Uri. */
+    /** Copies the processed file into the public Movies gallery and returns a shareable Uri. */
     suspend fun saveToGallery(context: Context, sourcePath: String): Uri =
         withContext(Dispatchers.IO) {
             val source = File(sourcePath)
@@ -31,13 +33,19 @@ object FileUtils {
                 val uri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
                     ?: error("MediaStore insert returned null")
 
-                resolver.openOutputStream(uri)!!.use { out ->
-                    source.inputStream().copyTo(out)
-                }
+                try {
+                    resolver.openOutputStream(uri)!!.use { out ->
+                        source.inputStream().use { it.copyTo(out) }
+                    }
+                    ensureActive()
 
-                values.clear()
-                values.put(MediaStore.Video.Media.IS_PENDING, 0)
-                resolver.update(uri, values, null, null)
+                    values.clear()
+                    values.put(MediaStore.Video.Media.IS_PENDING, 0)
+                    resolver.update(uri, values, null, null)
+                } catch (e: Throwable) {
+                    resolver.delete(uri, null, null)
+                    throw e
+                }
                 uri
             } else {
                 val destDir = File(
@@ -46,23 +54,34 @@ object FileUtils {
                 ).also { it.mkdirs() }
 
                 val dest = File(destDir, displayName)
-                source.copyTo(dest, overwrite = true)
-                Uri.fromFile(dest)
+                try {
+                    source.copyTo(dest, overwrite = true)
+                    ensureActive()
+                } catch (e: Throwable) {
+                    dest.delete()
+                    throw e
+                }
+                // Makes the file show up in gallery apps
+                MediaScannerConnection.scanFile(
+                    context, arrayOf(dest.absolutePath), arrayOf("video/mp4"), null
+                )
+                FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", dest)
             }
         }
 
-    /** Returns a share Intent for the exported video file. */
-    fun buildShareIntent(context: Context, filePath: String): Intent {
-        val file = File(filePath)
-        val uri = FileProvider.getUriForFile(
-            context,
-            "${context.packageName}.fileprovider",
-            file
-        )
-        return Intent(Intent.ACTION_SEND).apply {
+    /** Returns a chooser for sharing an exported video that was saved to the gallery. */
+    fun buildShareIntent(uri: Uri): Intent {
+        val send = Intent(Intent.ACTION_SEND).apply {
             type = "video/mp4"
             putExtra(Intent.EXTRA_STREAM, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
+        return Intent.createChooser(send, null)
     }
+
+    fun buildViewIntent(uri: Uri): Intent =
+        Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "video/mp4")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
 }

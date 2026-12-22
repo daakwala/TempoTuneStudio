@@ -5,12 +5,12 @@ plugins {
 
 android {
     namespace = "com.tempotunestudio"
-    compileSdk = 34
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.tempotunestudio"
         minSdk = 24
-        targetSdk = 34
+        targetSdk = 36
         versionCode = 1
         versionName = "1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -66,7 +66,6 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)
     implementation(libs.material)
-    implementation(libs.androidx.constraintlayout)
 
     // Navigation
     implementation(libs.navigation.fragment.ktx)
@@ -87,11 +86,10 @@ dependencies {
     // Networking + utils
     implementation(libs.coroutines.android)
     implementation(libs.okhttp)
-    implementation(libs.glide)
 
     // Unit tests (JVM)
     testImplementation(libs.junit)
-    testImplementation(libs.mockito.kotlin)
+    testImplementation(libs.okhttp.mockwebserver)
     testImplementation(libs.coroutines.test)
     testImplementation(libs.turbine)
     testImplementation(libs.robolectric)

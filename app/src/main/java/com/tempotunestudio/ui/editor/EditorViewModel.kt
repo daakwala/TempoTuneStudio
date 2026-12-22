@@ -1,17 +1,26 @@
 package com.tempotunestudio.ui.editor
 
 import android.app.Application
+import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.tempotunestudio.R
+import com.tempotunestudio.export.ExportManager
+import com.tempotunestudio.export.ExportRequest
+import com.tempotunestudio.export.ExportStatus
+import com.tempotunestudio.processing.MediaValidator
 import com.tempotunestudio.processing.ProcessingState
 import com.tempotunestudio.processing.VideoProcessor
-import com.tempotunestudio.utils.FileUtils
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
 
-class EditorViewModel(app: Application) : AndroidViewModel(app) {
+class EditorViewModel(private val app: Application) : AndroidViewModel(app) {
 
     private val processor = VideoProcessor(app)
 
@@ -27,18 +36,47 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     private val _processingState = MutableStateFlow<ProcessingState>(ProcessingState.Idle)
     val processingState: StateFlow<ProcessingState> = _processingState.asStateFlow()
 
+    // Playback is restored from here when the player is rebuilt, for example after rotation
+    var playbackPositionMs = 0L
+    var playWhenReady = true
+
+    init {
+        viewModelScope.launch {
+            ExportManager.status.collect { showExportStatus(it) }
+        }
+    }
+
+    /** The export belongs to the app, not this screen, so only show it if it is for this video. */
+    private fun showExportStatus(status: ExportStatus?) {
+        if (status != null && status.source == _localVideoPath.value) {
+            _processingState.value = status.state
+        } else if (status == null && _processingState.value is ProcessingState.Processing) {
+            _processingState.value = ProcessingState.Idle   // cancelled
+        }
+    }
+
     fun loadVideo(url: String) {
         if (_processingState.value is ProcessingState.Downloading) return
+        _processingState.value = ProcessingState.Downloading(0)
         viewModelScope.launch {
             try {
-                _processingState.value = ProcessingState.Downloading(0)
                 val path = processor.downloadVideo(url) { progress ->
                     _processingState.value = ProcessingState.Downloading(progress)
                 }
-                _localVideoPath.value = android.net.Uri.fromFile(java.io.File(path)).toString()
-                _processingState.value = ProcessingState.Idle
+                val uri = Uri.fromFile(File(path))
+                val error = withContext(Dispatchers.IO) { MediaValidator.audioError(app, uri) }
+                if (error != null) {
+                    File(path).delete()
+                    _processingState.value = ProcessingState.LoadFailed(error)
+                } else {
+                    loadLocalVideo(uri.toString())
+                }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                _processingState.value = ProcessingState.Error("Download failed: ${e.message}")
+                _processingState.value = ProcessingState.LoadFailed(
+                    e.message ?: app.getString(R.string.error_unreadable)
+                )
             }
         }
     }
@@ -46,42 +84,41 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     fun loadLocalVideo(uriString: String) {
         _localVideoPath.value = uriString
         _processingState.value = ProcessingState.Idle
+        showExportStatus(ExportManager.status.value)
     }
 
     fun setPitch(semitones: Float) { _pitch.value = semitones }
     fun setTempo(multiplier: Float) { _tempo.value = multiplier }
 
     fun exportVideo() {
-        val inputPath = _localVideoPath.value ?: run {
-            _processingState.value = ProcessingState.Error("No video loaded")
+        val source = _localVideoPath.value ?: run {
+            _processingState.value = ProcessingState.Error(app.getString(R.string.error_no_video))
             return
         }
         if (_processingState.value is ProcessingState.Processing) return
 
-        viewModelScope.launch {
-            try {
-                _processingState.value = ProcessingState.Processing(0, "Starting…")
-                val outputPath = processor.processVideo(
-                    inputPath = inputPath,
-                    tempo = _tempo.value,
-                    pitchSemitones = _pitch.value,
-                    onProgress = { progress, message ->
-                        _processingState.value = ProcessingState.Processing(progress, message)
-                    }
-                )
-                _processingState.value = ProcessingState.Processing(95, "Saving to gallery…")
-                FileUtils.saveToGallery(getApplication(), outputPath)
-                _processingState.value = ProcessingState.Success(outputPath)
-            } catch (e: Exception) {
-                _processingState.value = ProcessingState.Error("Export failed: ${e.message}")
+        try {
+            val request = ExportRequest(source, _tempo.value, _pitch.value)
+            if (!ExportManager.start(app, request, app.getString(R.string.export_starting))) {
+                _processingState.value =
+                    ProcessingState.Error(app.getString(R.string.error_export_running))
             }
+        } catch (e: RuntimeException) {
+            _processingState.value =
+                ProcessingState.Error(app.getString(R.string.error_export_failed, e.message))
         }
     }
 
-    fun resetState() { _processingState.value = ProcessingState.Idle }
+    fun cancelExport() = ExportManager.cancel(app)
+
+    fun resetState() {
+        _processingState.value = ProcessingState.Idle
+        ExportManager.consumeResult(_localVideoPath.value)
+    }
 
     override fun onCleared() {
         super.onCleared()
-        processor.clearCache()
+        // A running export may still be reading the downloaded file
+        ExportManager.clearCacheIfIdle(app)
     }
 }

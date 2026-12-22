@@ -1,8 +1,11 @@
 package com.tempotunestudio.ui.editor
 
 import android.app.Application
+import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
 import app.cash.turbine.test
+import com.tempotunestudio.export.ExportManager
+import com.tempotunestudio.export.ExportService
 import com.tempotunestudio.processing.ProcessingState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -18,6 +21,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 
 /**
  * Unit tests for EditorViewModel.
@@ -42,7 +46,66 @@ class EditorViewModelTest {
 
     @After
     fun tearDown() {
+        ExportManager.clear()
         Dispatchers.resetMain()
+    }
+
+    // ── Exports outlive the editor ───────────────────────────────────────────
+
+    private val video = "content://media/video/1"
+
+    @Test
+    fun `exportVideo starts the export service with the slider values`() = runTest {
+        viewModel.loadLocalVideo(video)
+        viewModel.setTempo(1.5f)
+        viewModel.setPitch(3f)
+        viewModel.exportVideo()
+
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val intent = shadowOf(app).nextStartedService
+        assertEquals(ExportService::class.java.name, intent.component?.className)
+        assertEquals(1.5f, intent.getFloatExtra("tempo", 0f))
+        assertEquals(3f, intent.getFloatExtra("pitch", 0f))
+        assertTrue(ExportManager.isRunning)
+    }
+
+    @Test
+    fun `reopening a video shows its running export`() = runTest {
+        ExportManager.update(video, ProcessingState.Processing(40, "Processing"))
+        viewModel.loadLocalVideo(video)
+        assertEquals(ProcessingState.Processing(40, "Processing"), viewModel.processingState.value)
+    }
+
+    @Test
+    fun `another video's export is not shown and blocks a second one`() = runTest {
+        ExportManager.update("content://other", ProcessingState.Processing(40, "Processing"))
+        viewModel.loadLocalVideo(video)
+        assertTrue(viewModel.processingState.value is ProcessingState.Idle)
+
+        viewModel.exportVideo()
+        assertTrue(viewModel.processingState.value is ProcessingState.Error)
+        assertEquals("content://other", ExportManager.status.value?.source)
+    }
+
+    @Test
+    fun `cancelled export returns the editor to Idle`() = runTest {
+        ExportManager.update(video, ProcessingState.Processing(40, "Processing"))
+        viewModel.loadLocalVideo(video)
+        testDispatcher.scheduler.advanceUntilIdle()
+        ExportManager.clear()
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertTrue(viewModel.processingState.value is ProcessingState.Idle)
+    }
+
+    @Test
+    fun `a result is shown once`() = runTest {
+        val done = ProcessingState.Success(Uri.parse("content://media/video/2"))
+        ExportManager.update(video, done)
+        viewModel.loadLocalVideo(video)
+        assertEquals(done, viewModel.processingState.value)
+
+        viewModel.resetState()
+        assertNull(ExportManager.status.value)
     }
 
     // ── Initial state ────────────────────────────────────────────────────────

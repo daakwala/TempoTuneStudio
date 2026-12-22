@@ -2,7 +2,6 @@ package com.tempotunestudio.processing
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
-import kotlin.math.pow
 
 /**
  * Tests the semitone → pitch-factor conversion used in both
@@ -12,8 +11,7 @@ import kotlin.math.pow
  */
 class PitchCalculationTest {
 
-    private fun semitonesToFactor(semitones: Float): Float =
-        2.0.pow(semitones / 12.0).toFloat()
+    private fun semitonesToFactor(semitones: Float): Float = semitonesToPitchFactor(semitones)
 
     @Test
     fun `0 semitones gives factor of 1 (no change)`() {

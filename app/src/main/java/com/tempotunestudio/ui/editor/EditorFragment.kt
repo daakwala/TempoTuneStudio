@@ -1,24 +1,37 @@
 package com.tempotunestudio.ui.editor
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
+import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
+import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.navigation.fragment.findNavController
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.slider.Slider
+import com.tempotunestudio.R
 import com.tempotunestudio.databinding.FragmentEditorBinding
+import com.tempotunestudio.export.ExportManager
 import com.tempotunestudio.processing.ProcessingState
+import com.tempotunestudio.processing.semitonesToPitchFactor
 import com.tempotunestudio.utils.FileUtils
 import kotlinx.coroutines.launch
-import java.io.File
-import kotlin.math.pow
 
 class EditorFragment : Fragment() {
 
@@ -26,6 +39,22 @@ class EditorFragment : Fragment() {
     private val binding get() = _binding!!
     private val viewModel: EditorViewModel by viewModels()
     private var player: ExoPlayer? = null
+    private var dialog: AlertDialog? = null
+
+    private val requestStorage =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted) {
+                viewModel.exportVideo()
+            } else {
+                Toast.makeText(requireContext(), R.string.error_storage_permission, Toast.LENGTH_LONG).show()
+            }
+        }
+
+    // The export runs either way; without permission Android just hides its notification
+    private val requestNotifications =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+            viewModel.exportVideo()
+        }
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?
@@ -42,21 +71,49 @@ class EditorFragment : Fragment() {
         setupButtons()
         observeState()
 
-        if (viewModel.localVideoPath.value == null) {
-            val videoUri = arguments?.getString("videoUri")
-            val videoUrl = arguments?.getString("videoUrl")
-            when {
-                videoUri != null -> viewModel.loadLocalVideo(videoUri)
-                videoUrl != null -> viewModel.loadVideo(videoUrl)
-                else -> return
-            }
+        // After a rotation, a failed load is already on show, so do not start it again
+        if (viewModel.localVideoPath.value == null &&
+            viewModel.processingState.value is ProcessingState.Idle
+        ) {
+            loadFromArguments()
+        }
+    }
+
+    private fun loadFromArguments() {
+        val videoUri = arguments?.getString("videoUri")
+        val videoUrl = arguments?.getString("videoUrl")
+        when {
+            videoUri != null -> viewModel.loadLocalVideo(videoUri)
+            videoUrl != null -> viewModel.loadVideo(videoUrl)
         }
     }
 
     private fun setupPlayer() {
-        player = ExoPlayer.Builder(requireContext()).build()
+        player = ExoPlayer.Builder(requireContext()).build().apply {
+            addListener(object : Player.Listener {
+                override fun onPlayerError(error: PlaybackException) {
+                    showLoadError(getString(R.string.error_cannot_play), canRetry = false)
+                }
+            })
+        }
         binding.playerView.player = player
     }
+
+    private fun startExport() {
+        when {
+            Build.VERSION.SDK_INT <= Build.VERSION_CODES.P &&
+                isMissing(Manifest.permission.WRITE_EXTERNAL_STORAGE) ->
+                requestStorage.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                isMissing(Manifest.permission.POST_NOTIFICATIONS) ->
+                requestNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+            else -> viewModel.exportVideo()
+        }
+    }
+
+    private fun isMissing(permission: String) =
+        ContextCompat.checkSelfPermission(requireContext(), permission) !=
+            PackageManager.PERMISSION_GRANTED
 
     private fun setupSliders() {
         binding.sliderPitch.addOnChangeListener(Slider.OnChangeListener { _, value, _ ->
@@ -72,7 +129,8 @@ class EditorFragment : Fragment() {
     }
 
     private fun setupButtons() {
-        binding.btnExport.setOnClickListener { viewModel.exportVideo() }
+        binding.btnExport.setOnClickListener { startExport() }
+        binding.btnCancelExport.setOnClickListener { viewModel.cancelExport() }
 
         binding.btnResetPitch.setOnClickListener {
             binding.sliderPitch.value = 0f
@@ -90,18 +148,28 @@ class EditorFragment : Fragment() {
             viewModel.localVideoPath.collect { path ->
                 if (path != null) {
                     player?.apply {
-                        setMediaItem(MediaItem.fromUri(android.net.Uri.parse(path)))
+                        setMediaItem(MediaItem.fromUri(path), viewModel.playbackPositionMs)
                         prepare()
-                        playWhenReady = true  // start playing as soon as buffered
+                        // Before onStart, playback waits until the screen is visible
+                        val visible = viewLifecycleOwner.lifecycle.currentState
+                            .isAtLeast(Lifecycle.State.STARTED)
+                        playWhenReady = visible && viewModel.playWhenReady
                     }
                 }
+            }
+        }
+
+        // Tells the export service whether this screen will show the result itself
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.localVideoPath.collect { ExportManager.visibleSource = it }
             }
         }
 
         // Keep preview pitch/tempo in sync with sliders
         viewLifecycleOwner.lifecycleScope.launch {
             viewModel.pitch.collect { semitones ->
-                val pitchFactor = 2.0.pow(semitones / 12.0).toFloat()
+                val pitchFactor = semitonesToPitchFactor(semitones)
                 val currentSpeed = viewModel.tempo.value
                 player?.playbackParameters = PlaybackParameters(currentSpeed, pitchFactor)
             }
@@ -110,19 +178,25 @@ class EditorFragment : Fragment() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewModel.tempo.collect { speed ->
                 val semitones = viewModel.pitch.value
-                val pitchFactor = 2.0.pow(semitones / 12.0).toFloat()
+                val pitchFactor = semitonesToPitchFactor(semitones)
                 player?.playbackParameters = PlaybackParameters(speed, pitchFactor)
             }
         }
 
         viewLifecycleOwner.lifecycleScope.launch {
-            viewModel.processingState.collect { state ->
-                when (state) {
-                    is ProcessingState.Idle -> showIdle()
-                    is ProcessingState.Downloading -> showDownloading(state.progress)
-                    is ProcessingState.Processing -> showProcessing(state.progress, state.message)
-                    is ProcessingState.Success -> showSuccess(state.outputPath)
-                    is ProcessingState.Error -> showError(state.message)
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.processingState.collect { state ->
+                    when (state) {
+                        is ProcessingState.Idle -> showIdle()
+                        is ProcessingState.Downloading -> showDownloading(state.progress)
+                        is ProcessingState.Processing -> showProcessing(state.progress, state.message)
+                        is ProcessingState.Success -> showSuccess(state.outputUri)
+                        is ProcessingState.Error -> showError(state.message)
+                        is ProcessingState.LoadFailed -> {
+                            showIdle()
+                            showLoadError(state.message, canRetry = true)
+                        }
+                    }
                 }
             }
         }
@@ -131,66 +205,98 @@ class EditorFragment : Fragment() {
     private fun showIdle() {
         binding.progressBar.visibility = View.GONE
         binding.tvStatus.visibility = View.GONE
+        binding.btnCancelExport.visibility = View.GONE
+        binding.btnExport.visibility = View.VISIBLE
         binding.btnExport.isEnabled = viewModel.localVideoPath.value != null
-        binding.controlsCard.alpha = 1f
+        setControlsEnabled(true)
     }
 
     private fun showDownloading(progress: Int) {
-        binding.progressBar.visibility = View.VISIBLE
-        binding.progressBar.progress = progress
-        binding.tvStatus.visibility = View.VISIBLE
-        binding.tvStatus.text = "Downloading… $progress%"
-        binding.btnExport.isEnabled = false
-        binding.controlsCard.alpha = 0.5f
+        showBusy(progress, "Downloading… $progress%")
     }
 
     private fun showProcessing(progress: Int, message: String) {
+        showBusy(progress, message)
+        binding.btnExport.visibility = View.GONE
+        binding.btnCancelExport.visibility = View.VISIBLE
+    }
+
+    private fun showBusy(progress: Int, message: String) {
         binding.progressBar.visibility = View.VISIBLE
         binding.progressBar.progress = progress
         binding.tvStatus.visibility = View.VISIBLE
         binding.tvStatus.text = message
         binding.btnExport.isEnabled = false
-        binding.controlsCard.alpha = 0.5f
+        setControlsEnabled(false)
     }
 
-    private fun showSuccess(outputPath: String) {
-        binding.progressBar.visibility = View.GONE
-        binding.tvStatus.visibility = View.GONE
-        binding.btnExport.isEnabled = true
-        binding.controlsCard.alpha = 1f
+    private fun setControlsEnabled(enabled: Boolean) {
+        binding.controlsCard.alpha = if (enabled) 1f else 0.5f
+        binding.sliderPitch.isEnabled = enabled
+        binding.sliderTempo.isEnabled = enabled
+        binding.btnResetPitch.isEnabled = enabled
+        binding.btnResetTempo.isEnabled = enabled
+    }
 
-        MaterialAlertDialogBuilder(requireContext())
-            .setTitle("Export Complete")
-            .setMessage("Video saved to your Movies gallery.")
-            .setPositiveButton("Share") { _, _ ->
-                startActivity(FileUtils.buildShareIntent(requireContext(), outputPath))
-                viewModel.resetState()
-            }
-            .setNegativeButton("Done") { _, _ -> viewModel.resetState() }
-            .show()
+    private fun showSuccess(outputUri: Uri) {
+        showIdle()
+        showDialog(
+            MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.export_complete)
+                .setMessage(R.string.export_saved_message)
+                .setPositiveButton(R.string.btn_share) { _, _ ->
+                    startActivity(FileUtils.buildShareIntent(outputUri))
+                    viewModel.resetState()
+                }
+                .setNegativeButton(R.string.btn_done) { _, _ -> viewModel.resetState() }
+                .setOnCancelListener { viewModel.resetState() }
+        )
+    }
+
+    /** There is nothing to edit, so offer the way back instead of a dead player. */
+    private fun showLoadError(message: String, canRetry: Boolean) {
+        val builder = MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.error_cannot_load)
+            .setMessage(message)
+            .setCancelable(false)
+            .setNegativeButton(R.string.btn_back) { _, _ -> findNavController().navigateUp() }
+        if (canRetry) {
+            builder.setPositiveButton(R.string.btn_try_again) { _, _ -> loadFromArguments() }
+        }
+        showDialog(builder)
+    }
+
+    /** State is delivered again when the screen returns, so replace any dialog already showing. */
+    private fun showDialog(builder: MaterialAlertDialogBuilder) {
+        dialog?.dismiss()
+        dialog = builder.show()
     }
 
     private fun showError(message: String) {
-        binding.progressBar.visibility = View.GONE
-        binding.tvStatus.visibility = View.GONE
-        binding.btnExport.isEnabled = viewModel.localVideoPath.value != null
-        binding.controlsCard.alpha = 1f
+        showIdle()
         Toast.makeText(requireContext(), message, Toast.LENGTH_LONG).show()
         viewModel.resetState()
     }
 
     override fun onStart() {
         super.onStart()
-        player?.play()
+        player?.playWhenReady = viewModel.playWhenReady
     }
 
     override fun onStop() {
         super.onStop()
-        player?.pause()
+        ExportManager.visibleSource = null
+        player?.let {
+            viewModel.playWhenReady = it.playWhenReady
+            viewModel.playbackPositionMs = it.currentPosition
+            it.pause()
+        }
     }
 
     override fun onDestroyView() {
         super.onDestroyView()
+        dialog?.dismiss()
+        dialog = null
         player?.release()
         player = null
         _binding = null

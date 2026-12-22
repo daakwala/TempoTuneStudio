@@ -1,6 +1,6 @@
 <resources>
     <string name="app_name">TempoTuneStudio</string>
-    <string name="home_subtitle">Change pitch &amp; tempo without losing quality</string>
+    <string name="home_subtitle">Change pitch &amp; tempo in any video</string>
     <string name="home_url_label">Video URL</string>
     <string name="home_url_hint">https://example.com/video.mp4</string>
     <string name="btn_load_video">Load Video</string>
@@ -16,6 +16,28 @@
     <string name="label_tempo">Tempo</string>
     <string name="feature_pitch">Pitch shift</string>
     <string name="feature_tempo">Tempo control</string>
-    <string name="feature_quality">Lossless quality</string>
+    <string name="feature_quality">High-quality export</string>
     <string name="feature_export">Export MP4</string>
+    <string name="btn_cancel_export">Cancel export</string>
+    <string name="btn_try_again">Try again</string>
+    <string name="btn_back">Back</string>
+    <string name="btn_share">Share</string>
+    <string name="btn_done">Done</string>
+    <string name="error_http">The server answered with error %1$d</string>
+    <string name="error_web_page">This link opens a web page, not a media file. Use a direct link to a video or audio file.</string>
+    <string name="error_cannot_load">Couldn\'t load this file</string>
+    <string name="error_cannot_play">This file can\'t be played on this device</string>
+    <string name="error_storage_permission">Allow storage access to save the video to your gallery</string>
+    <string name="error_no_video">No video loaded</string>
+    <string name="error_export_running">Another export is still running</string>
+    <string name="error_export_failed">Export failed: %1$s</string>
+    <string name="error_export_timeout">Android stopped the export because it ran too long</string>
+    <string name="export_channel">Exports</string>
+    <string name="export_starting">Starting…</string>
+    <string name="export_saving">Saving to gallery…</string>
+    <string name="export_notification_title">Exporting video</string>
+    <string name="export_complete">Export complete</string>
+    <string name="export_failed">Export failed</string>
+    <string name="export_saved_message">Video saved to your Movies gallery.</string>
+    <string name="export_tap_to_open">Saved to Movies. Tap to open.</string>
 </resources>

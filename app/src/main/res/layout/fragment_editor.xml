@@ -170,6 +170,18 @@
             android:textAllCaps="false"
             android:textAppearance="?attr/textAppearanceTitleMedium" />
 
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_cancel_export"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="16dp"
+            android:layout_marginEnd="16dp"
+            android:layout_marginBottom="24dp"
+            android:padding="16dp"
+            android:text="@string/btn_cancel_export"
+            android:visibility="gone" />
+
     </LinearLayout>
 
 </androidx.core.widget.NestedScrollView>
