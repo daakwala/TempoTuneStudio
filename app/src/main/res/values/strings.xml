@@ -7,7 +7,6 @@
     <string name="btn_paste">Paste URL</string>
     <string name="btn_pick_file">Browse files…</string>
     <string name="home_or_divider">or</string>
-    <string name="home_validating">Checking file…</string>
     <string name="error_no_audio">File contains no audio track</string>
     <string name="error_unreadable">Could not read file</string>
     <string name="btn_export">Export Video</string>

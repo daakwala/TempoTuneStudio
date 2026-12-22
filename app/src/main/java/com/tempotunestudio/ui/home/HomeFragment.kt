@@ -10,13 +10,9 @@ import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
-import com.google.android.material.snackbar.Snackbar
 import com.tempotunestudio.R
 import com.tempotunestudio.databinding.FragmentHomeBinding
-import com.tempotunestudio.processing.MediaValidator
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 class HomeFragment : Fragment() {
 
@@ -26,18 +22,8 @@ class HomeFragment : Fragment() {
 
     private val pickFile = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@registerForActivityResult
-        viewLifecycleOwner.lifecycleScope.launch {
-            setValidating(true)
-            val context = requireContext().applicationContext
-            val error = withContext(Dispatchers.IO) { MediaValidator.audioError(context, uri) }
-            setValidating(false)
-            if (error != null) {
-                Snackbar.make(binding.root, error, Snackbar.LENGTH_LONG).show()
-            } else {
-                val bundle = Bundle().apply { putString("videoUri", uri.toString()) }
-                findNavController().navigate(R.id.action_home_to_editor, bundle)
-            }
-        }
+        val bundle = Bundle().apply { putString("videoUri", uri.toString()) }
+        findNavController().navigate(R.id.action_home_to_editor, bundle)
     }
 
     override fun onCreateView(
@@ -89,11 +75,6 @@ class HomeFragment : Fragment() {
         binding.btnPickFile.setOnClickListener {
             pickFile.launch(arrayOf("*/*"))
         }
-    }
-
-    private fun setValidating(active: Boolean) {
-        binding.btnPickFile.isEnabled = !active
-        binding.layoutValidating.visibility = if (active) View.VISIBLE else View.GONE
     }
 
     override fun onDestroyView() {

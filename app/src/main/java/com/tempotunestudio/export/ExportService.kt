@@ -5,9 +5,12 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.ClipData
+import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.net.Uri
 import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
@@ -214,6 +217,15 @@ class ExportService : Service() {
                 .putExtra(EXTRA_SOURCE, request.source)
                 .putExtra(EXTRA_TEMPO, request.tempo)
                 .putExtra(EXTRA_PITCH, request.pitchSemitones)
+                .apply {
+                    // Access to a shared or picked file normally ends when the app's screen
+                    // closes, so hand it to the service for as long as the export runs
+                    val uri = Uri.parse(request.source)
+                    if (uri.scheme == ContentResolver.SCHEME_CONTENT) {
+                        clipData = ClipData.newRawUri(null, uri)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                }
 
         fun cancelIntent(context: Context): Intent =
             Intent(context, ExportService::class.java).setAction(ACTION_CANCEL)

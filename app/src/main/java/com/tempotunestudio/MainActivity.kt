@@ -1,14 +1,18 @@
 package com.tempotunestudio
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.os.bundleOf
 import androidx.navigation.fragment.NavHostFragment
+import androidx.navigation.navOptions
 import androidx.navigation.ui.setupActionBarWithNavController
 import com.tempotunestudio.databinding.ActivityMainBinding
 import com.tempotunestudio.export.ExportManager
+import com.tempotunestudio.utils.sharedMediaUri
 
 class MainActivity : AppCompatActivity() {
 
@@ -27,6 +31,26 @@ class MainActivity : AppCompatActivity() {
         val navHost = supportFragmentManager
             .findFragmentById(R.id.nav_host_fragment) as NavHostFragment
         setupActionBarWithNavController(navHost.navController)
+
+        // After a rotation the editor is restored, so the share is already open
+        if (savedInstanceState == null) openSharedMedia(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        openSharedMedia(intent)
+    }
+
+    /** Opens a file shared from another app, replacing any video already in the editor. */
+    private fun openSharedMedia(intent: Intent?) {
+        val uri = sharedMediaUri(intent) ?: return
+        val navHost = supportFragmentManager
+            .findFragmentById(R.id.nav_host_fragment) as NavHostFragment
+        navHost.navController.navigate(
+            R.id.editorFragment,
+            bundleOf("videoUri" to uri.toString()),
+            navOptions { popUpTo(R.id.homeFragment) }
+        )
     }
 
     /** Keeps content clear of the system bars, camera cutout and keyboard. */

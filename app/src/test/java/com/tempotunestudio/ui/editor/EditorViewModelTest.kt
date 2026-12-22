@@ -1,6 +1,7 @@
 package com.tempotunestudio.ui.editor
 
 import android.app.Application
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
 import app.cash.turbine.test
@@ -22,6 +23,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowMediaMetadataRetriever
+import org.robolectric.shadows.util.DataSource
 
 /**
  * Unit tests for EditorViewModel.
@@ -106,6 +109,32 @@ class EditorViewModelTest {
 
         viewModel.resetState()
         assertNull(ExportManager.status.value)
+    }
+
+    // ── Picked and shared files ──────────────────────────────────────────────
+
+    @Test
+    fun `a file with sound opens in the editor`() = runTest {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        ShadowMediaMetadataRetriever.addMetadata(
+            DataSource.toDataSource(app, Uri.parse(video)),
+            MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO, "yes"
+        )
+        viewModel.localVideoPath.test {
+            awaitItem() // initial null
+            viewModel.openLocalVideo(video)
+            assertEquals(video, awaitItem())
+        }
+    }
+
+    @Test
+    fun `a file without sound is refused`() = runTest {
+        viewModel.processingState.test {
+            awaitItem() // initial Idle
+            viewModel.openLocalVideo("content://media/video/silent")
+            assertTrue(awaitItem() is ProcessingState.LoadFailed)
+        }
+        assertNull(viewModel.localVideoPath.value)
     }
 
     // ── Initial state ────────────────────────────────────────────────────────

@@ -63,14 +63,7 @@ class EditorViewModel(private val app: Application) : AndroidViewModel(app) {
                 val path = processor.downloadVideo(url) { progress ->
                     _processingState.value = ProcessingState.Downloading(progress)
                 }
-                val uri = Uri.fromFile(File(path))
-                val error = withContext(Dispatchers.IO) { MediaValidator.audioError(app, uri) }
-                if (error != null) {
-                    File(path).delete()
-                    _processingState.value = ProcessingState.LoadFailed(error)
-                } else {
-                    loadLocalVideo(uri.toString())
-                }
+                if (!openIfPlayable(Uri.fromFile(File(path)))) File(path).delete()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -79,6 +72,21 @@ class EditorViewModel(private val app: Application) : AndroidViewModel(app) {
                 )
             }
         }
+    }
+
+    /** Opens a file picked in the app or shared from another one, if it has sound. */
+    fun openLocalVideo(uriString: String) {
+        viewModelScope.launch { openIfPlayable(Uri.parse(uriString)) }
+    }
+
+    private suspend fun openIfPlayable(uri: Uri): Boolean {
+        val error = withContext(Dispatchers.IO) { MediaValidator.audioError(app, uri) }
+        if (error == null) {
+            loadLocalVideo(uri.toString())
+        } else {
+            _processingState.value = ProcessingState.LoadFailed(error)
+        }
+        return error == null
     }
 
     fun loadLocalVideo(uriString: String) {

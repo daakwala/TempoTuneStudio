@@ -83,7 +83,7 @@ class EditorFragment : Fragment() {
         val videoUri = arguments?.getString("videoUri")
         val videoUrl = arguments?.getString("videoUrl")
         when {
-            videoUri != null -> viewModel.loadLocalVideo(videoUri)
+            videoUri != null -> viewModel.openLocalVideo(videoUri)
             videoUrl != null -> viewModel.loadVideo(videoUrl)
         }
     }
@@ -199,7 +199,10 @@ class EditorFragment : Fragment() {
                         is ProcessingState.Error -> showError(state.message)
                         is ProcessingState.LoadFailed -> {
                             showIdle()
-                            showLoadError(state.message, canRetry = true)
+                            // Only a link can work the second time
+                            showLoadError(
+                                state.message, canRetry = arguments?.getString("videoUrl") != null
+                            )
                         }
                     }
                 }
@@ -291,7 +294,10 @@ class EditorFragment : Fragment() {
 
     override fun onStop() {
         super.onStop()
-        ExportManager.visibleSource = null
+        // When a new share replaces this editor, the new one may already be on screen
+        if (ExportManager.visibleSource == viewModel.localVideoPath.value) {
+            ExportManager.visibleSource = null
+        }
         player?.let {
             viewModel.playWhenReady = it.playWhenReady
             viewModel.playbackPositionMs = it.currentPosition

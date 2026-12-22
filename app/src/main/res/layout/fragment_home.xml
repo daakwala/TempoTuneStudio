@@ -156,32 +156,6 @@
             android:text="@string/btn_pick_file"
             app:icon="@android:drawable/ic_menu_gallery" />
 
-        <!-- Validation progress row -->
-        <LinearLayout
-            android:id="@+id/layout_validating"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center_vertical"
-            android:layout_marginTop="8dp"
-            android:layout_marginBottom="16dp"
-            android:visibility="gone">
-
-            <ProgressBar
-                android:layout_width="16dp"
-                android:layout_height="16dp"
-                style="?android:attr/progressBarStyleSmall"
-                android:layout_marginEnd="8dp" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/home_validating"
-                android:textAppearance="?attr/textAppearanceBodySmall"
-                android:textColor="?attr/colorOnSurfaceVariant" />
-
-        </LinearLayout>
-
         <!-- Feature chips -->
         <com.google.android.material.chip.ChipGroup
             android:layout_width="match_parent"
