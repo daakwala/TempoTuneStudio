@@ -53,4 +53,15 @@
     <string name="reset_tempo">Reset tempo</string>
     <string name="length_same">Length %1$s</string>
     <string name="length_changed">Length %1$s → %2$s</string>
+    <string name="preset_original">Original</string>
+    <string name="preset_practice">Practice</string>
+    <string name="preset_half_step_down">Half step down</string>
+    <string name="preset_half_step_up">Half step up</string>
+    <string name="preset_slowed">Slowed</string>
+    <string name="preset_sped_up">Sped up</string>
+    <string name="preset_deep_voice">Deep voice</string>
+    <string name="preset_high_voice">High voice</string>
+    <string name="compare_hold">Hold for original</string>
+    <string name="compare_playing">Playing original</string>
+    <string name="compare_switch">switch between the original and your version</string>
 </resources>

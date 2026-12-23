@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <!-- Tall screens split evenly -->
-    <integer name="editor_controls_weight">2</integer>
-</resources>

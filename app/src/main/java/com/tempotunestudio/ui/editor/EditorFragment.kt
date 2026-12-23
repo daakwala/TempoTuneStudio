@@ -1,11 +1,13 @@
 package com.tempotunestudio.ui.editor
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.view.LayoutInflater
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Toast
@@ -18,6 +20,9 @@ import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.core.view.ViewCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat
+import androidx.core.view.children
 import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
 import androidx.media3.common.C
@@ -28,9 +33,11 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.navigation.fragment.findNavController
+import com.google.android.material.chip.Chip
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.tempotunestudio.R
 import com.tempotunestudio.databinding.FragmentEditorBinding
+import com.tempotunestudio.databinding.ItemPresetBinding
 import com.tempotunestudio.export.ExportManager
 import com.tempotunestudio.processing.ProcessingState
 import com.tempotunestudio.processing.semitonesToPitchFactor
@@ -45,6 +52,10 @@ class EditorFragment : Fragment() {
     private val viewModel: EditorViewModel by viewModels()
     private var player: ExoPlayer? = null
     private var dialog: AlertDialog? = null
+
+    // While comparing, the preview plays the untouched sound
+    private var comparing = false
+    private var playedBeforeComparing = false
 
     private val requestStorage =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -73,6 +84,8 @@ class EditorFragment : Fragment() {
 
         setupPlayer()
         setupControls()
+        setupPresets()
+        setupCompare()
         observeState()
 
         // After a rotation, a failed load is already on show, so do not start it again
@@ -167,6 +180,88 @@ class EditorFragment : Fragment() {
         binding.exportBar.btnCancelExport.setOnClickListener { viewModel.cancelExport() }
     }
 
+    private fun setupPresets() {
+        val chips = binding.presets.presetChips
+        Preset.entries.forEach { preset ->
+            val chip = ItemPresetBinding.inflate(layoutInflater, chips, false).root
+            chip.setText(preset.label)
+            chip.tag = preset
+            chip.setOnClickListener {
+                viewModel.applyPreset(preset)
+                // Tapping the chosen preset again would otherwise clear its mark
+                showPreset()
+            }
+            chips.addView(chip)
+        }
+    }
+
+    /** Marks the preset that matches the current values, however they were set. */
+    private fun showPreset() {
+        binding.presets.presetChips.children.forEach { chip ->
+            (chip as Chip).isChecked =
+                (chip.tag as Preset).matches(viewModel.pitch.value, viewModel.tempo.value)
+        }
+    }
+
+    // Touch is press and hold. A click only comes from a keyboard or a screen reader,
+    // where holding is impractical, so there it switches back and forth.
+    @SuppressLint("ClickableViewAccessibility")
+    private fun setupCompare() = with(binding.btnCompare.root) {
+        setOnTouchListener { _, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> startComparing()
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> stopComparing()
+            }
+            true
+        }
+        setOnClickListener { if (comparing) stopComparing() else startComparing() }
+        ViewCompat.replaceAccessibilityAction(
+            this, AccessibilityActionCompat.ACTION_CLICK, getString(R.string.compare_switch), null
+        )
+    }
+
+    private fun startComparing() {
+        val player = player ?: return
+        if (comparing) return
+        comparing = true
+        playedBeforeComparing = player.playWhenReady
+        if (player.playbackState == Player.STATE_ENDED) player.seekTo(0)
+        player.playWhenReady = true
+        applyPlayback()
+        showCompare()
+    }
+
+    private fun stopComparing() {
+        if (!comparing) return
+        comparing = false
+        player?.playWhenReady = playedBeforeComparing
+        applyPlayback()
+        showCompare()
+    }
+
+    private fun showCompare() = with(binding.btnCompare.root) {
+        isActivated = comparing
+        setText(if (comparing) R.string.compare_playing else R.string.compare_hold)
+    }
+
+    /** Sends the current values to the preview, or the original ones while comparing. */
+    private fun applyPlayback() {
+        player?.playbackParameters = if (comparing) {
+            PlaybackParameters.DEFAULT
+        } else {
+            PlaybackParameters(viewModel.tempo.value, semitonesToPitchFactor(viewModel.pitch.value))
+        }
+    }
+
+    /** Everything that depends on both values. */
+    private fun showEdit() {
+        showPreset()
+        val edited = !Preset.ORIGINAL.matches(viewModel.pitch.value, viewModel.tempo.value)
+        if (!edited) stopComparing()
+        binding.btnCompare.root.isInvisible = !edited || viewModel.localVideoPath.value == null
+        applyPlayback()
+    }
+
     private fun showPitch(semitones: Float) = with(binding.controls) {
         sliderPitch.value = semitones
         tvPitchValue.text = getString(R.string.pitch_value, formatPitch(semitones))
@@ -208,6 +303,7 @@ class EditorFragment : Fragment() {
                             .isAtLeast(Lifecycle.State.STARTED)
                         playWhenReady = visible && viewModel.playWhenReady
                     }
+                    showEdit()
                     // The state was already Idle while the file was checked, so it is not sent again
                     if (viewModel.processingState.value is ProcessingState.Idle) showIdle()
                 }
@@ -225,18 +321,14 @@ class EditorFragment : Fragment() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewModel.pitch.collect { semitones ->
                 showPitch(semitones)
-                val pitchFactor = semitonesToPitchFactor(semitones)
-                val currentSpeed = viewModel.tempo.value
-                player?.playbackParameters = PlaybackParameters(currentSpeed, pitchFactor)
+                showEdit()
             }
         }
 
         viewLifecycleOwner.lifecycleScope.launch {
             viewModel.tempo.collect { speed ->
                 showTempo(speed)
-                val semitones = viewModel.pitch.value
-                val pitchFactor = semitonesToPitchFactor(semitones)
-                player?.playbackParameters = PlaybackParameters(speed, pitchFactor)
+                showEdit()
             }
         }
 
@@ -291,6 +383,8 @@ class EditorFragment : Fragment() {
     }
 
     private fun setControlsEnabled(enabled: Boolean) = with(binding.controls) {
+        binding.presets.root.alpha = if (enabled) 1f else 0.5f
+        binding.presets.presetChips.children.forEach { it.isEnabled = enabled }
         root.alpha = if (enabled) 1f else 0.5f
         listOf(
             sliderPitch, btnPitchDown, btnPitchUp, btnResetPitch,
@@ -346,6 +440,7 @@ class EditorFragment : Fragment() {
 
     override fun onStop() {
         super.onStop()
+        stopComparing()   // so a pause from before the comparison is what gets saved
         // When a new share replaces this editor, the new one may already be on screen
         if (ExportManager.visibleSource == viewModel.localVideoPath.value) {
             ExportManager.visibleSource = null

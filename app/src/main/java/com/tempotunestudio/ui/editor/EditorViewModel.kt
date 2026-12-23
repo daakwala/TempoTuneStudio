@@ -100,6 +100,11 @@ class EditorViewModel(private val app: Application) : AndroidViewModel(app) {
     fun setPitch(semitones: Float) { _pitch.value = semitones }
     fun setTempo(multiplier: Float) { _tempo.value = multiplier }
 
+    fun applyPreset(preset: Preset) {
+        setPitch(preset.semitones)
+        setTempo(preset.tempo)
+    }
+
     /** Moves pitch by [steps] half semitones, staying in range. */
     fun stepPitch(steps: Int) {
         val halves = (_pitch.value * 2).roundToInt() + steps

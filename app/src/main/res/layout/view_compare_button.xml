@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sits on the video, so its colors do not follow the theme -->
+<com.google.android.material.button.MaterialButton
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    style="@style/Widget.Material3.Button.TonalButton"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:layout_gravity="top|end"
+    android:layout_margin="8dp"
+    android:maxLines="1"
+    android:minHeight="48dp"
+    android:text="@string/compare_hold"
+    android:textColor="@android:color/white"
+    android:visibility="invisible"
+    app:backgroundTint="@color/compare_background" />

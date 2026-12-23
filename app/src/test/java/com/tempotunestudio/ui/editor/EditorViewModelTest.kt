@@ -229,6 +229,37 @@ class EditorViewModelTest {
         assertEquals(2f, viewModel.tempo.value)
     }
 
+    // ── Presets ──────────────────────────────────────────────────────────────
+
+    @Test
+    fun `a preset sets pitch and tempo together`() = runTest {
+        viewModel.setPitch(7f)
+        viewModel.applyPreset(Preset.SLOWED)
+        assertEquals(-2f, viewModel.pitch.value)
+        assertEquals(0.85f, viewModel.tempo.value)
+
+        viewModel.applyPreset(Preset.ORIGINAL)
+        assertEquals(0f, viewModel.pitch.value)
+        assertEquals(1f, viewModel.tempo.value)
+    }
+
+    @Test
+    fun `a preset is recognised when the buttons reach its values`() = runTest {
+        repeat(25) { viewModel.stepTempo(-1) }
+        assertTrue(Preset.PRACTICE.matches(viewModel.pitch.value, viewModel.tempo.value))
+        viewModel.stepTempo(1)
+        assertTrue(Preset.entries.none { it.matches(viewModel.pitch.value, viewModel.tempo.value) })
+    }
+
+    @Test
+    fun `every preset is in range and different`() {
+        Preset.entries.forEach {
+            assertTrue(it.name, it.semitones in -12f..12f && it.tempo in 0.5f..2f)
+        }
+        val values = Preset.entries.map { it.semitones to it.tempo }
+        assertEquals(values.size, values.toSet().size)
+    }
+
     // ── Load local video ─────────────────────────────────────────────────────
 
     @Test
