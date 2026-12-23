@@ -1,7 +1,7 @@
 <resources>
     <string name="app_name">TempoTuneStudio</string>
     <string name="home_subtitle">Change the pitch and tempo of any video</string>
-    <string name="home_url_hint">Link to a video or audio file</string>
+    <string name="home_url_hint">Link to a file</string>
     <string name="home_url_example">https://example.com/video.mp4</string>
     <string name="btn_load_video">Open link</string>
     <string name="btn_paste">Paste link</string>
