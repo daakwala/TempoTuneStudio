@@ -106,7 +106,7 @@ class EditorFragment : Fragment() {
     }
 
     private fun setupPlayer() {
-        player = ExoPlayer.Builder(requireContext()).build().apply {
+        player = buildPreviewPlayer(requireContext()).apply {
             addListener(object : Player.Listener {
                 private var retried = false
 
