@@ -64,7 +64,7 @@ jobs:
           target: google_apis   # needed for full media codec support (METADATA_KEY_HAS_AUDIO etc.)
           arch: x86_64
           profile: Nexus 6
-          script: ./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.tempotunestudio.integration.VideoProcessingIntegrationTest
+          script: ./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.package=com.tempotunestudio.integration
         timeout-minutes: 30
 
       - name: Upload integration test results
