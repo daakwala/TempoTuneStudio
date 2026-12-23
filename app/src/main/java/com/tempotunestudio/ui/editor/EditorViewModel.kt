@@ -6,6 +6,7 @@ import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.tempotunestudio.R
+import com.tempotunestudio.export.ExportFormat
 import com.tempotunestudio.export.ExportManager
 import com.tempotunestudio.export.ExportRequest
 import com.tempotunestudio.export.ExportStatus
@@ -41,6 +42,9 @@ class EditorViewModel(private val app: Application) : AndroidViewModel(app) {
     // Playback is restored from here when the player is rebuilt, for example after rotation
     var playbackPositionMs = 0L
     var playWhenReady = true
+
+    /** What to export. Kept here so that it survives a permission question. */
+    var exportFormat = ExportFormat.VIDEO
 
     init {
         viewModelScope.launch {
@@ -117,7 +121,7 @@ class EditorViewModel(private val app: Application) : AndroidViewModel(app) {
         _tempo.value = percent.coerceIn(50, 200) / 100f
     }
 
-    fun exportVideo() {
+    fun export() {
         val source = _localVideoPath.value ?: run {
             _processingState.value = ProcessingState.Error(app.getString(R.string.error_no_video))
             return
@@ -125,7 +129,7 @@ class EditorViewModel(private val app: Application) : AndroidViewModel(app) {
         if (_processingState.value is ProcessingState.Processing) return
 
         try {
-            val request = ExportRequest(source, _tempo.value, _pitch.value)
+            val request = ExportRequest(source, _tempo.value, _pitch.value, exportFormat)
             if (!ExportManager.start(app, request, app.getString(R.string.export_starting))) {
                 _processingState.value =
                     ProcessingState.Error(app.getString(R.string.error_export_running))

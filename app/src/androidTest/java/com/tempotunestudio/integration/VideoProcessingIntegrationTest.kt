@@ -1,8 +1,11 @@
 package com.tempotunestudio.integration
 
+import android.media.MediaExtractor
+import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.tempotunestudio.export.ExportFormat
 import com.tempotunestudio.processing.VideoProcessor
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -190,13 +193,35 @@ class VideoProcessingIntegrationTest {
         assertOutputValid(output)
     }
 
+    // ── Sound only ───────────────────────────────────────────────────────────
+
+    @Test
+    fun soundOnlyExportHasOneAacTrackAtTheNewLength(): Unit = runBlocking {
+        val output = processAndTrack(tempo = 2.0f, pitchSemitones = 3f, format = ExportFormat.AUDIO)
+        assertEquals(listOf("audio/mp4a-latm"), trackTypes(output))
+        val expected = getFileDurationMs(downloadedPath) / 2.0
+        assertEquals(expected, getFileDurationMs(output).toDouble(), expected * 0.15)
+    }
+
+    @Test
+    fun uneditedSoundOnlyExportHasOneAacTrack(): Unit = runBlocking {
+        val output = processAndTrack(tempo = 1.0f, pitchSemitones = 0f, format = ExportFormat.AUDIO)
+        assertEquals(listOf("audio/mp4a-latm"), trackTypes(output))
+        assertOutputValid(output)
+    }
+
     // ── Helpers ──────────────────────────────────────────────────────────────
 
-    private suspend fun processAndTrack(tempo: Float, pitchSemitones: Float): String {
+    private suspend fun processAndTrack(
+        tempo: Float,
+        pitchSemitones: Float,
+        format: ExportFormat = ExportFormat.VIDEO
+    ): String {
         val outputPath = processor.processVideo(
             inputPath = downloadedPath,
             tempo = tempo,
             pitchSemitones = pitchSemitones,
+            format = format,
             onProgress = { _, _ -> }
         )
         outputFiles.add(File(outputPath))
@@ -218,6 +243,16 @@ class VideoProcessingIntegrationTest {
 
         assertNotNull("Exported file must have readable duration", duration)
         assertTrue("Exported file must have positive duration", duration!!.toLong() > 0)
+    }
+
+    private fun trackTypes(path: String): List<String?> {
+        val extractor = MediaExtractor()
+        extractor.setDataSource(path)
+        val types = (0 until extractor.trackCount).map {
+            extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)
+        }
+        extractor.release()
+        return types
     }
 
     private fun getFileDurationMs(path: String): Long {

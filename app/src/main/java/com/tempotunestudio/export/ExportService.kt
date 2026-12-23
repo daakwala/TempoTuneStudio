@@ -68,12 +68,13 @@ class ExportService : Service() {
                     inputPath = request.source,
                     tempo = request.tempo,
                     pitchSemitones = request.pitchSemitones,
+                    format = request.format,
                     onProgress = { progress, message -> report(request, progress, message) }
                 )
                 workingFile = File(outputPath)
                 report(request, 95, getString(R.string.export_saving))
-                val uri = FileUtils.saveToGallery(applicationContext, outputPath)
-                finish(request, ProcessingState.Success(uri))
+                val uri = FileUtils.saveToMedia(applicationContext, outputPath, request.format)
+                finish(request, ProcessingState.Success(uri, request.format))
             } catch (e: CancellationException) {
                 // A timeout has already reported its own error
                 if (ExportManager.isRunning) ExportManager.clear()
@@ -179,10 +180,17 @@ class ExportService : Service() {
             .setAutoCancel(true)
         if (state is ProcessingState.Success) {
             builder.setContentTitle(getString(R.string.export_complete))
-                .setContentText(getString(R.string.export_tap_to_open))
+                .setContentText(
+                    getString(
+                        when (state.format) {
+                            ExportFormat.VIDEO -> R.string.export_tap_to_open_video
+                            ExportFormat.AUDIO -> R.string.export_tap_to_open_audio
+                        }
+                    )
+                )
                 .setContentIntent(
                     PendingIntent.getActivity(
-                        this, 2, FileUtils.buildViewIntent(state.outputUri),
+                        this, 2, FileUtils.buildViewIntent(state.outputUri, state.format),
                         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
                     )
                 )
@@ -197,7 +205,8 @@ class ExportService : Service() {
     private fun Intent.toRequest() = ExportRequest(
         source = getStringExtra(EXTRA_SOURCE)!!,
         tempo = getFloatExtra(EXTRA_TEMPO, 1f),
-        pitchSemitones = getFloatExtra(EXTRA_PITCH, 0f)
+        pitchSemitones = getFloatExtra(EXTRA_PITCH, 0f),
+        format = ExportFormat.valueOf(getStringExtra(EXTRA_FORMAT)!!)
     )
 
     companion object {
@@ -210,6 +219,7 @@ class ExportService : Service() {
         private const val EXTRA_SOURCE = "source"
         private const val EXTRA_TEMPO = "tempo"
         private const val EXTRA_PITCH = "pitch"
+        private const val EXTRA_FORMAT = "format"
 
         fun startIntent(context: Context, request: ExportRequest): Intent =
             Intent(context, ExportService::class.java)
@@ -217,6 +227,7 @@ class ExportService : Service() {
                 .putExtra(EXTRA_SOURCE, request.source)
                 .putExtra(EXTRA_TEMPO, request.tempo)
                 .putExtra(EXTRA_PITCH, request.pitchSemitones)
+                .putExtra(EXTRA_FORMAT, request.format.name)
                 .apply {
                     // Access to a shared or picked file normally ends when the app's screen
                     // closes, so hand it to the service for as long as the export runs

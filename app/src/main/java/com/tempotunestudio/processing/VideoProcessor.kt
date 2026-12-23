@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import androidx.annotation.OptIn
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.audio.SonicAudioProcessor
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.SpeedChangeEffect
@@ -16,6 +17,7 @@ import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
 import com.tempotunestudio.R
+import com.tempotunestudio.export.ExportFormat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
@@ -100,10 +102,11 @@ class VideoProcessor(private val context: Context) {
         inputPath: String,
         tempo: Float,
         pitchSemitones: Float,
+        format: ExportFormat,
         onProgress: (Int, String) -> Unit
     ): String = withContext(Dispatchers.Main) {
         val outputDir = exportDir().apply { mkdirs() }
-        val outputFile = File(outputDir, "TempoTuneStudio_${System.currentTimeMillis()}.mp4")
+        val outputFile = File(outputDir, "TempoTuneStudio_${System.currentTimeMillis()}.${format.extension}")
 
         onProgress(5, "Preparing export…")
 
@@ -120,7 +123,7 @@ class VideoProcessor(private val context: Context) {
         }
 
         val videoEffects = mutableListOf<androidx.media3.common.Effect>()
-        if (tempo != 1.0f) {
+        if (tempo != 1.0f && format == ExportFormat.VIDEO) {
             videoEffects.add(SpeedChangeEffect(tempo))
         }
 
@@ -131,10 +134,11 @@ class VideoProcessor(private val context: Context) {
                        else Uri.parse(inputPath)
         val editedMediaItem = EditedMediaItem.Builder(MediaItem.fromUri(inputUri))
             .setEffects(effects)
+            .setRemoveVideo(format == ExportFormat.AUDIO)
             .build()
 
         try {
-            runTransformer(editedMediaItem, outputFile, onProgress)
+            runTransformer(editedMediaItem, outputFile, format, onProgress)
         } catch (e: Throwable) {
             outputFile.delete()
             throw e
@@ -145,10 +149,16 @@ class VideoProcessor(private val context: Context) {
     private suspend fun runTransformer(
         editedMediaItem: EditedMediaItem,
         outputFile: File,
+        format: ExportFormat,
         onProgress: (Int, String) -> Unit
     ): String {
         return suspendCancellableCoroutine { continuation ->
             val transformer = Transformer.Builder(context)
+                .apply {
+                    // Without this, unedited sound keeps its own format, which music
+                    // apps may not expect in an .m4a file
+                    if (format == ExportFormat.AUDIO) setAudioMimeType(MimeTypes.AUDIO_AAC)
+                }
                 .addListener(object : Transformer.Listener {
                     override fun onCompleted(composition: Composition, exportResult: ExportResult) {
                         continuation.resume(outputFile.absolutePath)

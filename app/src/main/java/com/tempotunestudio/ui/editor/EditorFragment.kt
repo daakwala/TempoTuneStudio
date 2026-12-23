@@ -3,7 +3,6 @@ package com.tempotunestudio.ui.editor
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -38,6 +37,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.tempotunestudio.R
 import com.tempotunestudio.databinding.FragmentEditorBinding
 import com.tempotunestudio.databinding.ItemPresetBinding
+import com.tempotunestudio.export.ExportFormat
 import com.tempotunestudio.export.ExportManager
 import com.tempotunestudio.processing.ProcessingState
 import com.tempotunestudio.processing.semitonesToPitchFactor
@@ -60,7 +60,7 @@ class EditorFragment : Fragment() {
     private val requestStorage =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             if (granted) {
-                viewModel.exportVideo()
+                viewModel.export()
             } else {
                 Toast.makeText(requireContext(), R.string.error_storage_permission, Toast.LENGTH_LONG).show()
             }
@@ -69,7 +69,7 @@ class EditorFragment : Fragment() {
     // The export runs either way; without permission Android just hides its notification
     private val requestNotifications =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) {
-            viewModel.exportVideo()
+            viewModel.export()
         }
 
     override fun onCreateView(
@@ -145,7 +145,25 @@ class EditorFragment : Fragment() {
         showLoadError(getString(R.string.error_cannot_play)) { player?.prepare() }
     }
 
-    private fun startExport() {
+    private fun chooseFormat() {
+        // An audio file has no picture to keep
+        val tracks = player?.currentTracks
+        if (tracks != null && !tracks.isEmpty && !tracks.containsType(C.TRACK_TYPE_VIDEO)) {
+            startExport(ExportFormat.AUDIO)
+            return
+        }
+        val choices = arrayOf(getString(R.string.export_video), getString(R.string.export_audio))
+        showDialog(
+            MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.export_choose)
+                .setItems(choices) { _, which ->
+                    startExport(if (which == 0) ExportFormat.VIDEO else ExportFormat.AUDIO)
+                }
+        )
+    }
+
+    private fun startExport(format: ExportFormat) {
+        viewModel.exportFormat = format
         when {
             Build.VERSION.SDK_INT <= Build.VERSION_CODES.P &&
                 isMissing(Manifest.permission.WRITE_EXTERNAL_STORAGE) ->
@@ -153,7 +171,7 @@ class EditorFragment : Fragment() {
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                 isMissing(Manifest.permission.POST_NOTIFICATIONS) ->
                 requestNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
-            else -> viewModel.exportVideo()
+            else -> viewModel.export()
         }
     }
 
@@ -176,7 +194,7 @@ class EditorFragment : Fragment() {
         btnResetPitch.setOnClickListener { viewModel.setPitch(0f) }
         btnResetTempo.setOnClickListener { viewModel.setTempo(1f) }
 
-        binding.exportBar.btnExport.setOnClickListener { startExport() }
+        binding.exportBar.btnExport.setOnClickListener { chooseFormat() }
         binding.exportBar.btnCancelExport.setOnClickListener { viewModel.cancelExport() }
     }
 
@@ -339,7 +357,7 @@ class EditorFragment : Fragment() {
                         is ProcessingState.Idle -> showIdle()
                         is ProcessingState.Downloading -> showDownloading(state.progress)
                         is ProcessingState.Processing -> showProcessing(state.progress, state.message)
-                        is ProcessingState.Success -> showSuccess(state.outputUri)
+                        is ProcessingState.Success -> showSuccess(state)
                         is ProcessingState.Error -> showError(state.message)
                         is ProcessingState.LoadFailed -> {
                             showIdle()
@@ -392,14 +410,19 @@ class EditorFragment : Fragment() {
         ).forEach { it.isEnabled = enabled }
     }
 
-    private fun showSuccess(outputUri: Uri) {
+    private fun showSuccess(result: ProcessingState.Success) {
         showIdle()
         showDialog(
             MaterialAlertDialogBuilder(requireContext())
                 .setTitle(R.string.export_complete)
-                .setMessage(R.string.export_saved_message)
+                .setMessage(
+                    when (result.format) {
+                        ExportFormat.VIDEO -> R.string.export_saved_video
+                        ExportFormat.AUDIO -> R.string.export_saved_audio
+                    }
+                )
                 .setPositiveButton(R.string.btn_share) { _, _ ->
-                    startActivity(FileUtils.buildShareIntent(outputUri))
+                    startActivity(FileUtils.buildShareIntent(result.outputUri, result.format))
                     viewModel.resetState()
                 }
                 .setNegativeButton(R.string.btn_done) { _, _ -> viewModel.resetState() }

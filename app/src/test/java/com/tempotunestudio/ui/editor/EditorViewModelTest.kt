@@ -5,6 +5,7 @@ import android.media.MediaMetadataRetriever
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
 import app.cash.turbine.test
+import com.tempotunestudio.export.ExportFormat
 import com.tempotunestudio.export.ExportManager
 import com.tempotunestudio.export.ExportService
 import com.tempotunestudio.processing.ProcessingState
@@ -58,18 +59,29 @@ class EditorViewModelTest {
     private val video = "content://media/video/1"
 
     @Test
-    fun `exportVideo starts the export service with the slider values`() = runTest {
+    fun `export starts the export service with the slider values`() = runTest {
         viewModel.loadLocalVideo(video)
         viewModel.setTempo(1.5f)
         viewModel.setPitch(3f)
-        viewModel.exportVideo()
+        viewModel.export()
 
         val app = ApplicationProvider.getApplicationContext<Application>()
         val intent = shadowOf(app).nextStartedService
         assertEquals(ExportService::class.java.name, intent.component?.className)
         assertEquals(1.5f, intent.getFloatExtra("tempo", 0f))
         assertEquals(3f, intent.getFloatExtra("pitch", 0f))
+        assertEquals("VIDEO", intent.getStringExtra("format"))
         assertTrue(ExportManager.isRunning)
+    }
+
+    @Test
+    fun `sound only is passed to the export service`() = runTest {
+        viewModel.loadLocalVideo(video)
+        viewModel.exportFormat = ExportFormat.AUDIO
+        viewModel.export()
+
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        assertEquals("AUDIO", shadowOf(app).nextStartedService.getStringExtra("format"))
     }
 
     @Test
@@ -85,7 +97,7 @@ class EditorViewModelTest {
         viewModel.loadLocalVideo(video)
         assertTrue(viewModel.processingState.value is ProcessingState.Idle)
 
-        viewModel.exportVideo()
+        viewModel.export()
         assertTrue(viewModel.processingState.value is ProcessingState.Error)
         assertEquals("content://other", ExportManager.status.value?.source)
     }
@@ -102,7 +114,7 @@ class EditorViewModelTest {
 
     @Test
     fun `a result is shown once`() = runTest {
-        val done = ProcessingState.Success(Uri.parse("content://media/video/2"))
+        val done = ProcessingState.Success(Uri.parse("content://media/video/2"), ExportFormat.VIDEO)
         ExportManager.update(video, done)
         viewModel.loadLocalVideo(video)
         assertEquals(done, viewModel.processingState.value)
@@ -283,10 +295,10 @@ class EditorViewModelTest {
     // ── Export without video ─────────────────────────────────────────────────
 
     @Test
-    fun `exportVideo with no video loaded emits Error state`() = runTest {
+    fun `export with no video loaded emits Error state`() = runTest {
         viewModel.processingState.test {
             awaitItem() // initial Idle
-            viewModel.exportVideo()
+            viewModel.export()
             testDispatcher.scheduler.advanceUntilIdle()
             val state = awaitItem()
             assertTrue("Expected Error but got $state", state is ProcessingState.Error)
@@ -300,7 +312,7 @@ class EditorViewModelTest {
     @Test
     fun `resetState returns processing state to Idle`() = runTest {
         // Manually put it into an error state first
-        viewModel.exportVideo()
+        viewModel.export()
         testDispatcher.scheduler.advanceUntilIdle()
         assertTrue(viewModel.processingState.value is ProcessingState.Error)
 

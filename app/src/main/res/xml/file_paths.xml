@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths>
-    <!-- Exports saved to the gallery on Android 9 and older -->
+    <!-- Exports saved on Android 9 and older -->
     <external-path name="exported_videos" path="Movies/TempoTuneStudio/" />
+    <external-path name="exported_audio" path="Music/TempoTuneStudio/" />
 </paths>

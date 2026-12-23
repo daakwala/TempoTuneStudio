@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import androidx.core.content.FileProvider
+import com.tempotunestudio.export.ExportFormat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -16,21 +17,29 @@ import java.io.File
 
 object FileUtils {
 
-    /** Copies the processed file into the public Movies gallery and returns a shareable Uri. */
-    suspend fun saveToGallery(context: Context, sourcePath: String): Uri =
+    /** Copies the processed file into the public Movies or Music folder and returns a shareable Uri. */
+    suspend fun saveToMedia(context: Context, sourcePath: String, format: ExportFormat): Uri =
         withContext(Dispatchers.IO) {
+            val folder = when (format) {
+                ExportFormat.VIDEO -> Environment.DIRECTORY_MOVIES
+                ExportFormat.AUDIO -> Environment.DIRECTORY_MUSIC
+            }
             val source = File(sourcePath)
             val displayName = source.name
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val collection = when (format) {
+                    ExportFormat.VIDEO -> MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+                    ExportFormat.AUDIO -> MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
+                }
                 val values = ContentValues().apply {
-                    put(MediaStore.Video.Media.DISPLAY_NAME, displayName)
-                    put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
-                    put(MediaStore.Video.Media.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/TempoTuneStudio")
-                    put(MediaStore.Video.Media.IS_PENDING, 1)
+                    put(MediaStore.MediaColumns.DISPLAY_NAME, displayName)
+                    put(MediaStore.MediaColumns.MIME_TYPE, format.mimeType)
+                    put(MediaStore.MediaColumns.RELATIVE_PATH, "$folder/TempoTuneStudio")
+                    put(MediaStore.MediaColumns.IS_PENDING, 1)
                 }
                 val resolver = context.contentResolver
-                val uri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
+                val uri = resolver.insert(collection, values)
                     ?: error("MediaStore insert returned null")
 
                 try {
@@ -40,7 +49,7 @@ object FileUtils {
                     ensureActive()
 
                     values.clear()
-                    values.put(MediaStore.Video.Media.IS_PENDING, 0)
+                    values.put(MediaStore.MediaColumns.IS_PENDING, 0)
                     resolver.update(uri, values, null, null)
                 } catch (e: Throwable) {
                     resolver.delete(uri, null, null)
@@ -49,7 +58,7 @@ object FileUtils {
                 uri
             } else {
                 val destDir = File(
-                    Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES),
+                    Environment.getExternalStoragePublicDirectory(folder),
                     "TempoTuneStudio"
                 ).also { it.mkdirs() }
 
@@ -61,27 +70,27 @@ object FileUtils {
                     dest.delete()
                     throw e
                 }
-                // Makes the file show up in gallery apps
+                // Makes the file show up in gallery and music apps
                 MediaScannerConnection.scanFile(
-                    context, arrayOf(dest.absolutePath), arrayOf("video/mp4"), null
+                    context, arrayOf(dest.absolutePath), arrayOf(format.mimeType), null
                 )
                 FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", dest)
             }
         }
 
-    /** Returns a chooser for sharing an exported video that was saved to the gallery. */
-    fun buildShareIntent(uri: Uri): Intent {
+    /** Returns a chooser for sharing a saved export. */
+    fun buildShareIntent(uri: Uri, format: ExportFormat): Intent {
         val send = Intent(Intent.ACTION_SEND).apply {
-            type = "video/mp4"
+            type = format.mimeType
             putExtra(Intent.EXTRA_STREAM, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         return Intent.createChooser(send, null)
     }
 
-    fun buildViewIntent(uri: Uri): Intent =
+    fun buildViewIntent(uri: Uri, format: ExportFormat): Intent =
         Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(uri, "video/mp4")
+            setDataAndType(uri, format.mimeType)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
         }
 }

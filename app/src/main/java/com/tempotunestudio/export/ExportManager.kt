@@ -9,7 +9,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /** What to export. [source] is the Uri string of the input media. */
-data class ExportRequest(val source: String, val tempo: Float, val pitchSemitones: Float)
+data class ExportRequest(
+    val source: String,
+    val tempo: Float,
+    val pitchSemitones: Float,
+    val format: ExportFormat
+)
 
 data class ExportStatus(val source: String, val state: ProcessingState)
 
