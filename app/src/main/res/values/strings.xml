@@ -9,8 +9,7 @@
     <string name="home_or_divider">or use a link</string>
     <string name="error_no_audio">File contains no audio track</string>
     <string name="error_unreadable">Could not read file</string>
-    <string name="btn_export">Export Video</string>
-    <string name="btn_reset">Reset</string>
+    <string name="btn_export">Export</string>
     <string name="label_pitch">Pitch</string>
     <string name="label_tempo">Tempo</string>
     <string name="btn_cancel_export">Cancel export</string>

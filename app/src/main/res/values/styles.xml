@@ -13,6 +13,10 @@
         <item name="iconSize">24dp</item>
     </style>
 
+    <style name="Widget.TempoTuneStudio.StepButton.Reset">
+        <item name="backgroundTint">@android:color/transparent</item>
+    </style>
+
     <style name="Widget.TempoTuneStudio.StepButton.Tempo">
         <item name="backgroundTint">@color/step_tempo_background</item>
         <item name="iconTint">@color/step_tempo_icon</item>

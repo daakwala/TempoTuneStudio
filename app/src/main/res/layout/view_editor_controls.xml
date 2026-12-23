@@ -40,29 +40,33 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:maxLines="1"
                         android:text="@string/label_pitch"
                         android:textAppearance="?attr/textAppearanceLabelLarge"
                         android:textColor="?attr/colorOnSurfaceVariant" />
 
                     <TextView
                         android:id="@+id/tv_pitch_value"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
+                        android:layout_width="match_parent"
+                        android:layout_height="40dp"
+                        android:gravity="center_vertical"
                         android:maxLines="1"
                         android:textAppearance="@style/TextAppearance.TempoTuneStudio.Value"
-                        android:textColor="?attr/colorPrimary" />
+                        android:textColor="?attr/colorPrimary"
+                        app:autoSizeMaxTextSize="28sp"
+                        app:autoSizeMinTextSize="12dp"
+                        app:autoSizeTextType="uniform" />
 
                 </LinearLayout>
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_reset_pitch"
-                    style="@style/Widget.Material3.Button.TextButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
+                    style="@style/Widget.TempoTuneStudio.StepButton.Reset"
                     android:contentDescription="@string/reset_pitch"
-                    android:text="@string/btn_reset"
-                    android:textColor="?attr/colorPrimary"
-                    android:visibility="invisible" />
+                    android:visibility="invisible"
+                    app:icon="@drawable/ic_reset"
+                    app:iconTint="?attr/colorPrimary" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_pitch_down"
@@ -166,29 +170,33 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:maxLines="1"
                         android:text="@string/label_tempo"
                         android:textAppearance="?attr/textAppearanceLabelLarge"
                         android:textColor="?attr/colorOnSurfaceVariant" />
 
                     <TextView
                         android:id="@+id/tv_tempo_value"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
+                        android:layout_width="match_parent"
+                        android:layout_height="40dp"
+                        android:gravity="center_vertical"
                         android:maxLines="1"
                         android:textAppearance="@style/TextAppearance.TempoTuneStudio.Value"
-                        android:textColor="?attr/colorTertiary" />
+                        android:textColor="?attr/colorTertiary"
+                        app:autoSizeMaxTextSize="28sp"
+                        app:autoSizeMinTextSize="12dp"
+                        app:autoSizeTextType="uniform" />
 
                 </LinearLayout>
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_reset_tempo"
-                    style="@style/Widget.Material3.Button.TextButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
+                    style="@style/Widget.TempoTuneStudio.StepButton.Reset"
                     android:contentDescription="@string/reset_tempo"
-                    android:text="@string/btn_reset"
-                    android:textColor="?attr/colorTertiary"
-                    android:visibility="invisible" />
+                    android:visibility="invisible"
+                    app:icon="@drawable/ic_reset"
+                    app:iconTint="?attr/colorTertiary" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_tempo_down"

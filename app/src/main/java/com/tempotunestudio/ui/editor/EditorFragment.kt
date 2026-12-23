@@ -95,7 +95,18 @@ class EditorFragment : Fragment() {
     private fun setupPlayer() {
         player = ExoPlayer.Builder(requireContext()).build().apply {
             addListener(object : Player.Listener {
-                override fun onPlayerError(error: PlaybackException) = showPlayerError()
+                private var retried = false
+
+                override fun onPlayerError(error: PlaybackException) {
+                    // Some video decoders are not free yet right after a rotation, so
+                    // try once more before bothering the user
+                    if (retried) {
+                        showPlayerError()
+                    } else {
+                        retried = true
+                        view?.postDelayed({ player?.prepare() }, 500)
+                    }
+                }
 
                 override fun onPlaybackStateChanged(state: Int) {
                     if (state == Player.STATE_READY && _binding != null) showLength()
@@ -118,7 +129,6 @@ class EditorFragment : Fragment() {
     private fun showPlayerError() {
         // Releasing the player can report an error after the screen has gone
         if (_binding == null || !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return
-        // Video decoders can fail for a moment, for example while the screen rotates
         showLoadError(getString(R.string.error_cannot_play)) { player?.prepare() }
     }
 
@@ -172,7 +182,8 @@ class EditorFragment : Fragment() {
 
     /** Shows how long the exported video will be, unless progress is on show. */
     private fun showLength() {
-        if (viewModel.processingState.value !is ProcessingState.Idle) return
+        val state = viewModel.processingState.value
+        if (state is ProcessingState.Processing || state is ProcessingState.Downloading) return
         val original = player?.duration?.takeIf { it != C.TIME_UNSET && it > 0 }
         val tempo = viewModel.tempo.value
         binding.exportBar.tvStatus.text = when {

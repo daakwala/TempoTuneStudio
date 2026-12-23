@@ -1,6 +1,7 @@
 package com.tempotunestudio
 
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Bundle
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
@@ -32,9 +33,10 @@ class MainActivity : AppCompatActivity() {
         val navHost = supportFragmentManager
             .findFragmentById(R.id.nav_host_fragment) as NavHostFragment
         setupActionBarWithNavController(navHost.navController)
-        // Home shows the logo and name itself
+        // Home shows the logo and name itself, and landscape needs the height for the editor
+        val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         navHost.navController.addOnDestinationChangedListener { _, destination, _ ->
-            binding.appBar.isVisible = destination.id != R.id.homeFragment
+            binding.appBar.isVisible = destination.id != R.id.homeFragment && !landscape
         }
 
         // After a rotation the editor is restored, so the share is already open
