@@ -30,7 +30,6 @@ import com.tempotunestudio.processing.ProcessingState
 import com.tempotunestudio.processing.VideoProcessor
 import com.tempotunestudio.processing.semitonesToPitchFactor
 import com.tempotunestudio.ui.editor.Preset
-import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -44,6 +43,7 @@ class SoundOnlyExportTest {
 
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val tone = File(context.filesDir, "export-test.wav")
+    private val video = File(context.filesDir, "export-test.mp4")
     private var scenario: ActivityScenario<MainActivity>? = null
     private var saved: Uri? = null
 
@@ -52,14 +52,16 @@ class SoundOnlyExportTest {
         scenario?.close()
         saved?.let { context.contentResolver.delete(it, null, null) }
         tone.delete()
+        video.delete()
         InstrumentationRegistry.getInstrumentation().runOnMainSync { ExportManager.clear() }
         VideoProcessor(context).clearCache()
     }
 
     @Test
     fun soundOnlyCanBeChosenForAVideo() {
-        val url = "https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_1MB.mp4"
-        open(File(runBlocking { VideoProcessor(context).downloadVideo(url) {} }))
+        writeToneVideo(video)
+        open(video)
+        chooseSlowed()
         tapExport()
         onView(withText(R.string.export_audio)).inRoot(isDialog()).perform(click())
 
@@ -67,25 +69,33 @@ class SoundOnlyExportTest {
         assertEquals("audio/mp4", context.contentResolver.getType(uri))
         assertEquals("Music/TempoTuneStudio/", folderOf(uri))
         onView(withText(R.string.export_saved_audio)).inRoot(isDialog()).check(matches(isDisplayed()))
+        assertSlowed(uri)
     }
 
     @Test
     fun anAudioFileIsSavedAsSoundWithTheChosenPitchAndTempo() {
         writeTone(tone, seconds = 10)
         open(tone)
+        chooseSlowed()
+        tapExport()   // no question, because there is no picture
+        assertSlowed(awaitExport())
+    }
+
+    // ── Helpers ──────────────────────────────────────────────────────────────
+
+    private fun chooseSlowed() {
         scenario!!.onActivity { activity ->
             activity.findViewById<ChipGroup>(R.id.preset_chips).children
                 .first { it.tag == Preset.SLOWED }.performClick()
         }
-        tapExport()   // no question, because there is no picture
+    }
 
-        val (seconds, frequency) = measure(awaitExport())
+    private fun assertSlowed(uri: Uri) {
+        val (seconds, frequency) = measure(uri)
         assertEquals(10 / Preset.SLOWED.tempo.toDouble(), seconds, 0.3)
         val expected = 440.0 * semitonesToPitchFactor(Preset.SLOWED.semitones)
         assertEquals(expected, frequency, expected * 0.01)
     }
-
-    // ── Helpers ──────────────────────────────────────────────────────────────
 
     private fun open(file: File) {
         scenario = ActivityScenario.launch(MainActivity::class.java).onActivity {

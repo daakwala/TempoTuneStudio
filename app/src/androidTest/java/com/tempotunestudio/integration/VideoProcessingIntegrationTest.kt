@@ -195,17 +195,15 @@ class VideoProcessingIntegrationTest {
 
     // ── Sound only ───────────────────────────────────────────────────────────
 
-    @Test
-    fun soundOnlyExportHasOneAacTrackAtTheNewLength(): Unit = runBlocking {
-        val output = processAndTrack(tempo = 2.0f, pitchSemitones = 3f, format = ExportFormat.AUDIO)
-        assertEquals(listOf("audio/mp4a-latm"), trackTypes(output))
-        val expected = getFileDurationMs(downloadedPath) / 2.0
-        assertEquals(expected, getFileDurationMs(output).toDouble(), expected * 0.15)
-    }
-
+    // The tempo and pitch of a sound-only export are measured in SoundOnlyExportTest
     @Test
     fun uneditedSoundOnlyExportHasOneAacTrack(): Unit = runBlocking {
-        val output = processAndTrack(tempo = 1.0f, pitchSemitones = 0f, format = ExportFormat.AUDIO)
+        val video = File(InstrumentationRegistry.getInstrumentation().targetContext.filesDir, "tone.mp4")
+        writeToneVideo(video)
+        outputFiles.add(video)
+        val output = processAndTrack(
+            tempo = 1.0f, pitchSemitones = 0f, format = ExportFormat.AUDIO, input = video.path
+        )
         assertEquals(listOf("audio/mp4a-latm"), trackTypes(output))
         assertOutputValid(output)
     }
@@ -215,10 +213,11 @@ class VideoProcessingIntegrationTest {
     private suspend fun processAndTrack(
         tempo: Float,
         pitchSemitones: Float,
-        format: ExportFormat = ExportFormat.VIDEO
+        format: ExportFormat = ExportFormat.VIDEO,
+        input: String = downloadedPath
     ): String {
         val outputPath = processor.processVideo(
-            inputPath = downloadedPath,
+            inputPath = input,
             tempo = tempo,
             pitchSemitones = pitchSemitones,
             format = format,

@@ -1,5 +1,6 @@
 package com.tempotunestudio.integration
 
+import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -18,4 +19,11 @@ internal fun writeTone(file: File, seconds: Int) {
         wav.putShort((sin(2 * PI * 440 * i / rate) * 8000).toInt().toShort())
     }
     file.writeBytes(wav.array())
+}
+
+/** Copies a 10 s video with a 440 Hz tone, so that a test can be sure it has sound. */
+internal fun writeToneVideo(file: File) {
+    InstrumentationRegistry.getInstrumentation().context.assets.open("tone_video.mp4").use { input ->
+        file.outputStream().use { input.copyTo(it) }
+    }
 }
