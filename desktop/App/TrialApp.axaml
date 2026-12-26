@@ -1,0 +1,31 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="TempoTuneStudio.Desktop.TrialApp"
+             Name="TempoTuneStudio"
+             RequestedThemeVariant="Default">
+  <!-- The Android app's colours: violet for pitch, teal for tempo -->
+  <Application.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Light">
+          <SolidColorBrush x:Key="PitchBrush" Color="#5427B0" />
+          <SolidColorBrush x:Key="TempoBrush" Color="#00705F" />
+          <SolidColorBrush x:Key="WindowBrush" Color="#FBF8FF" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Dark">
+          <SolidColorBrush x:Key="PitchBrush" Color="#CDB6FF" />
+          <SolidColorBrush x:Key="TempoBrush" Color="#5EE0CC" />
+          <SolidColorBrush x:Key="WindowBrush" Color="#14101C" />
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+    </ResourceDictionary>
+  </Application.Resources>
+  <Application.Styles>
+    <FluentTheme>
+      <FluentTheme.Palettes>
+        <ColorPaletteResources x:Key="Light" Accent="#5427B0" />
+        <ColorPaletteResources x:Key="Dark" Accent="#CDB6FF" />
+      </FluentTheme.Palettes>
+    </FluentTheme>
+  </Application.Styles>
+</Application>

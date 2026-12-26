@@ -1,0 +1,110 @@
+name: Desktop CI
+
+on:
+  push:
+    branches: [ main, 'desktop-csharp-**' ]
+    paths: [ 'desktop/**', '.github/workflows/desktop.yml' ]
+  pull_request:
+    branches: [ main ]
+    paths: [ 'desktop/**', '.github/workflows/desktop.yml' ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+
+jobs:
+  build:
+    name: Test & Package (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Windows, os: windows-latest }
+          - { name: Mac, os: macos-latest }
+    defaults:
+      run:
+        working-directory: desktop
+        shell: bash
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Run tests
+        run: dotnet test Tests --logger "console;verbosity=detailed"
+
+      - name: Package for Windows
+        if: matrix.name == 'Windows'
+        run: |
+          dotnet publish App -c Release -r win-x64 --self-contained -p:DebugType=none -o artifacts/TempoTuneStudio
+          echo "APP=artifacts/TempoTuneStudio/TempoTuneStudio.exe" >> "$GITHUB_ENV"
+
+      - name: Package for Mac
+        if: matrix.name == 'Mac'
+        run: |
+          ./package-mac.sh osx-x64
+          ./package-mac.sh osx-arm64
+          echo "APP=artifacts/osx-arm64/image/TempoTuneStudio.app/Contents/MacOS/TempoTuneStudio" >> "$GITHUB_ENV"
+
+      # The tests cover the player. This checks that the finished app itself starts and plays.
+      - name: Start the packaged app
+        env:
+          SDL_AUDIO_DRIVER: dummy
+        run: |
+          ffmpeg="$(find Tests/bin -name ffmpeg.exe -o -path '*/ffmpeg/ffmpeg' -type f | head -1)"
+          chmod +x "$ffmpeg"
+          DYLD_LIBRARY_PATH="$(dirname "$ffmpeg")" "$ffmpeg" -v error -f lavfi -i testsrc2=s=1280x720:d=60 \
+            -f lavfi -i sine=d=60 -c:v mpeg4 -c:a aac clip.mp4
+          "$APP" "$PWD/clip.mp4" > app.log 2>&1 &
+          pid=$!
+          sleep 12
+          if [ "$RUNNER_OS" = Windows ]; then
+            powershell -Command 'Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $s=[Windows.Forms.Screen]::PrimaryScreen.Bounds; $b=New-Object Drawing.Bitmap $s.Width,$s.Height; [Drawing.Graphics]::FromImage($b).CopyFromScreen(0,0,0,0,$b.Size); $b.Save("$pwd\screen.png")' || true
+          else
+            screencapture -x screen.png || true
+          fi
+          cat app.log
+          kill -0 "$pid"
+          kill "$pid"
+          test ! -s app.log
+
+      - name: Upload the picture of the app
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: screen-${{ matrix.name }}
+          path: desktop/screen.png
+          if-no-files-found: ignore
+
+      - name: Upload for Windows
+        if: matrix.name == 'Windows'
+        uses: actions/upload-artifact@v5
+        with:
+          name: TempoTuneStudio-Windows
+          path: desktop/artifacts/TempoTuneStudio
+          if-no-files-found: error
+
+      - name: Upload for Macs with an Apple chip
+        if: matrix.name == 'Mac'
+        uses: actions/upload-artifact@v5
+        with:
+          name: TempoTuneStudio-Mac-Apple-chip
+          path: desktop/artifacts/TempoTuneStudio-osx-arm64.dmg
+          if-no-files-found: error
+
+      - name: Upload for Macs with an Intel chip
+        if: matrix.name == 'Mac'
+        uses: actions/upload-artifact@v5
+        with:
+          name: TempoTuneStudio-Mac-Intel
+          path: desktop/artifacts/TempoTuneStudio-osx-x64.dmg
+          if-no-files-found: error

@@ -1,0 +1,56 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="using:TempoTuneStudio.Desktop"
+        x:Class="TempoTuneStudio.Desktop.MainWindow"
+        Title="TempoTuneStudio preview trial"
+        Width="900" Height="740" MinWidth="560" MinHeight="480"
+        Background="{DynamicResource WindowBrush}">
+  <Grid Margin="20" RowDefinitions="Auto,*,Auto,Auto,Auto,Auto" RowSpacing="12">
+
+    <DockPanel Grid.Row="0">
+      <Button x:Name="OpenButton" Content="Open file" Click="OnOpenClick" />
+      <TextBlock x:Name="Message" Margin="16,0,0,0" VerticalAlignment="Center"
+                 TextTrimming="CharacterEllipsis" Text="Open a video or audio file to start" />
+    </DockPanel>
+
+    <Border Grid.Row="1" Background="Black">
+      <Panel>
+        <local:PictureView x:Name="Picture" />
+        <TextBlock x:Name="SoundOnly" Text="Sound only" Foreground="White" IsVisible="False"
+                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+      </Panel>
+    </Border>
+
+    <Grid x:Name="Transport" Grid.Row="2" ColumnDefinitions="100,*,Auto" ColumnSpacing="16" IsEnabled="False">
+      <Button x:Name="PlayButton" Grid.Column="0" Content="Play" Click="OnPlayClick"
+              HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+      <Slider x:Name="Seek" Grid.Column="1" VerticalAlignment="Center"
+              AutomationProperties.Name="Position" ValueChanged="OnPositionChanged" />
+      <TextBlock x:Name="Time" Grid.Column="2" VerticalAlignment="Center" Text="0:00 / 0:00" />
+    </Grid>
+
+    <!-- For judging the trial, not meant for the finished app -->
+    <TextBlock x:Name="Status" Grid.Row="3" FontSize="12" Opacity="0.8" />
+
+    <Grid Grid.Row="4" ColumnDefinitions="64,*,72,Auto" ColumnSpacing="12">
+      <TextBlock Text="Pitch" VerticalAlignment="Center" />
+      <Slider x:Name="Pitch" Grid.Column="1" Minimum="-12" Maximum="12" SmallChange="0.5" LargeChange="1"
+              TickFrequency="0.5" IsSnapToTickEnabled="True" Foreground="{DynamicResource PitchBrush}"
+              AutomationProperties.Name="Pitch" ValueChanged="OnEditChanged" />
+      <TextBlock x:Name="PitchValue" Grid.Column="2" VerticalAlignment="Center"
+                 Foreground="{DynamicResource PitchBrush}" Text="0 st" />
+      <Button Grid.Column="3" Content="Reset" AutomationProperties.Name="Reset pitch" Click="OnResetPitch" />
+    </Grid>
+
+    <Grid Grid.Row="5" ColumnDefinitions="64,*,72,Auto" ColumnSpacing="12">
+      <TextBlock Text="Tempo" VerticalAlignment="Center" />
+      <Slider x:Name="Tempo" Grid.Column="1" Minimum="50" Maximum="200" Value="100" SmallChange="1" LargeChange="5"
+              TickFrequency="1" IsSnapToTickEnabled="True"
+              Foreground="{DynamicResource TempoBrush}"
+              AutomationProperties.Name="Tempo" ValueChanged="OnEditChanged" />
+      <TextBlock x:Name="TempoValue" Grid.Column="2" VerticalAlignment="Center"
+                 Foreground="{DynamicResource TempoBrush}" Text="100%" />
+      <Button Grid.Column="3" Content="Reset" AutomationProperties.Name="Reset tempo" Click="OnResetTempo" />
+    </Grid>
+  </Grid>
+</Window>

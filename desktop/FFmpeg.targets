@@ -1,0 +1,63 @@
+<!--
+  Downloads FFmpeg's libraries once and puts them in an "ffmpeg" folder beside the app.
+
+  They come from the JavaCPP project, which publishes the same version for Windows and Mac under
+  the LGPL. The files are plain zip archives and no Java is involved. Never use the builds whose
+  names end in "-gpl": they would put the whole app under the GPL.
+-->
+<Project>
+
+  <PropertyGroup>
+    <FFmpegVersion>8.1.2-1.5.14</FFmpegVersion>
+    <FFmpegTarget>$(RuntimeIdentifier)</FFmpegTarget>
+    <FFmpegTarget Condition="'$(FFmpegTarget)' == ''">$(NETCoreSdkRuntimeIdentifier)</FFmpegTarget>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(FFmpegTarget)' == 'win-x64'">
+    <FFmpegPlatform>windows-x86_64</FFmpegPlatform>
+    <FFmpegHash>67ebc3e6940add83b1b8a9dfd337a5c67556f2b72cb3225efe91a26874445c8e</FFmpegHash>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(FFmpegTarget)' == 'osx-arm64'">
+    <FFmpegPlatform>macosx-arm64</FFmpegPlatform>
+    <FFmpegHash>af57468c0bb7b2e9c8c93547e6d599e2b4faa4117118555be92675850972420c</FFmpegHash>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(FFmpegTarget)' == 'osx-x64'">
+    <FFmpegPlatform>macosx-x86_64</FFmpegPlatform>
+    <FFmpegHash>b5a8f5124fb2d04412bd01eb5ca469d153d1c396fd0c67a33d3f9a1501c94c0c</FFmpegHash>
+  </PropertyGroup>
+  <PropertyGroup Condition="$(FFmpegTarget.EndsWith('linux-x64')) Or $(FFmpegTarget.StartsWith('ubuntu'))">
+    <FFmpegPlatform>linux-x86_64</FFmpegPlatform>
+    <FFmpegHash>6d0f000c4ddede3b669aa7c5c585e9b71f69b7f621fed7ab28ec01045dc336d0</FFmpegHash>
+  </PropertyGroup>
+  <PropertyGroup>
+    <FFmpegArchive>ffmpeg-$(FFmpegVersion)-$(FFmpegPlatform).jar</FFmpegArchive>
+    <FFmpegCache>$(MSBuildThisFileDirectory)obj/ffmpeg/</FFmpegCache>
+    <FFmpegFolder>$(FFmpegCache)$(FFmpegVersion)-$(FFmpegPlatform)/</FFmpegFolder>
+  </PropertyGroup>
+
+  <Target Name="DownloadFFmpeg" Condition="!Exists('$(FFmpegFolder)done')">
+    <Error Condition="'$(FFmpegPlatform)' == ''" Text="There is no FFmpeg build for $(FFmpegTarget)." />
+    <DownloadFile SourceUrl="https://repo1.maven.org/maven2/org/bytedeco/ffmpeg/$(FFmpegVersion)/$(FFmpegArchive)"
+                  DestinationFolder="$(FFmpegCache)" Retries="5" RetryDelayMilliseconds="5000" />
+    <VerifyFileHash File="$(FFmpegCache)$(FFmpegArchive)" Hash="$(FFmpegHash)" />
+    <Unzip SourceFiles="$(FFmpegCache)$(FFmpegArchive)" DestinationFolder="$(FFmpegFolder)" />
+    <Delete Files="$(FFmpegCache)$(FFmpegArchive)" />
+    <Touch Files="$(FFmpegFolder)done" AlwaysCreate="true" />
+  </Target>
+
+  <!-- The tests make their own clips, for which they set FFmpegProgram -->
+  <Target Name="AddFFmpeg" DependsOnTargets="DownloadFFmpeg" BeforeTargets="AssignTargetPaths">
+    <PropertyGroup>
+      <FFmpegFiles>$(FFmpegFolder)org/bytedeco/ffmpeg/$(FFmpegPlatform)/</FFmpegFiles>
+    </PropertyGroup>
+    <ItemGroup>
+      <FFmpegFile Include="$(FFmpegFiles)*.dll;$(FFmpegFiles)*.dylib;$(FFmpegFiles)*.so.*"
+                  Exclude="$(FFmpegFiles)*jni*;$(FFmpegFiles)*avdevice*;$(FFmpegFiles)*avfilter*"
+                  Condition="'$(FFmpegProgram)' != 'true'" />
+      <FFmpegFile Include="$(FFmpegFiles)*" Exclude="$(FFmpegFiles)*jni*;$(FFmpegFiles)*.h"
+                  Condition="'$(FFmpegProgram)' == 'true'" />
+      <None Include="@(FFmpegFile)" Link="ffmpeg/%(Filename)%(Extension)"
+            CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
+
+</Project>
