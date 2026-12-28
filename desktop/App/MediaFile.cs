@@ -68,7 +68,7 @@ public sealed record PictureInfo(int Width, int Height, double Shape, int Rotati
 }
 
 /// <summary>A piece of sound, with interleaved samples.</summary>
-public readonly record struct SoundChunk(long TimeUs, short[] Samples);
+internal readonly record struct SoundChunk(long TimeUs, short[] Samples);
 
 /// <summary>One picture as BGRA pixels, without gaps between the rows.</summary>
 public sealed record VideoFrame(long TimeUs, int Width, int Height, byte[] Pixels);
@@ -158,6 +158,13 @@ internal sealed unsafe class StreamDecoder : IDisposable
     public AVStream* Stream { get; }
     public long DurationUs => Math.Max(0, format->duration);
 
+    /// <summary>The time in the file that counts as its beginning.</summary>
+    public long StartUs => startUs;
+
+    /// <summary>The average, since phones vary it. A usual value if the file does not say.</summary>
+    public double PicturesPerSecond =>
+        Stream->avg_frame_rate is { num: > 0, den: > 0 } rate ? av_q2d(rate) : 30;
+
     /// <summary>False for cover art, which is a video track with a single picture.</summary>
     public bool HasMovingPicture()
     {
@@ -192,6 +199,17 @@ internal sealed unsafe class StreamDecoder : IDisposable
             if (result == AVERROR_EOF || endOfFile) return null;
             SendPacket();
         }
+    }
+
+    /// <summary>The next packet as it is in the file, only valid until the next call, or null.</summary>
+    public AVPacket* NextPacket()
+    {
+        do
+        {
+            av_packet_unref(packet);
+            if (av_read_frame(format, packet) < 0) return null;
+        } while (packet->stream_index != streamIndex);
+        return packet;
     }
 
     private void SendPacket()
@@ -230,6 +248,10 @@ public sealed unsafe class SoundReader(string path, MediaInfo info) : IDisposabl
     private readonly StreamDecoder decoder = new(path, AVMediaType.AVMEDIA_TYPE_AUDIO);
     private SwrContext* converter;
     private (int Format, int Rate, int Channels) converterInput;
+    private const long MaxGapUs = 40_000;
+
+    private SoundChunk? heldBack; // comes after the silence that is being given out
+    private long positionUs;
     private long skipUntilUs;
     private bool atStart = true;
 
@@ -237,12 +259,36 @@ public sealed unsafe class SoundReader(string path, MediaInfo info) : IDisposabl
     {
         // Compressed sound needs a moment to settle, so start early and cut the rest off
         decoder.Seek(Math.Max(0, timeUs - 100_000));
-        skipUntilUs = timeUs;
+        skipUntilUs = positionUs = timeUs;
+        heldBack = null;
         atStart = true;
     }
 
-    /// <summary>The next piece of sound, or null at the end.</summary>
-    public SoundChunk? Read()
+    /// <summary>
+    /// The next piece of sound, or null at the end. Holes are filled with silence, also one at the
+    /// start, so the pieces follow on from each other and stay in step with the pictures.
+    /// </summary>
+    public short[]? Read()
+    {
+        if (heldBack == null && Decode() is { } decoded) heldBack = decoded;
+        if (heldBack is not { } chunk) return null;
+
+        short[] samples;
+        var gapUs = chunk.TimeUs - positionUs;
+        if (gapUs > MaxGapUs)
+        {
+            samples = new short[Math.Min(gapUs, 1_000_000) * info.SoundRate / 1_000_000 * info.SoundChannels];
+        }
+        else
+        {
+            samples = chunk.Samples;
+            heldBack = null;
+        }
+        positionUs += samples.Length / info.SoundChannels * 1_000_000L / info.SoundRate;
+        return samples;
+    }
+
+    private SoundChunk? Decode()
     {
         while (true)
         {

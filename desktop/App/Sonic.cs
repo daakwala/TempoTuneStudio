@@ -16,7 +16,8 @@
  *
  * Changed for TempoTuneStudio: translated to C# from Sonic.java in Media3 1.3.1, the version the
  * Android app uses. The names and the order of the original are kept so that the two can be
- * compared, and SoundProcessorTests checks that the results are identical.
+ * compared, and SoundProcessorTests checks that the results are identical. ChangeTo,
+ * PendingInputFrames and rateShift are additions, for changing the values while sound is playing.
  */
 namespace TempoTuneStudio.Desktop;
 
@@ -32,8 +33,8 @@ public sealed class Sonic {
 
   private readonly int inputSampleRateHz;
   private readonly int channelCount;
-  private readonly float speed;
-  private readonly float pitch;
+  private float speed;
+  private float pitch;
   private readonly float rate;
   private readonly int minPeriod;
   private readonly int maxPeriod;
@@ -48,6 +49,7 @@ public sealed class Sonic {
   private int pitchFrameCount;
   private int oldRatePosition;
   private int newRatePosition;
+  private int rateShift; // zero unless the pitch has just changed
   private int remainingInputToCopyFrameCount;
   private int prevPeriod;
   private int prevMinDiff;
@@ -78,6 +80,33 @@ public sealed class Sonic {
     samples.CopyTo(inputBuffer.AsSpan(inputFrameCount * channelCount));
     inputFrameCount += framesToWrite;
     processStreamInput();
+  }
+
+  /// <summary>The number of input frames that have not reached the output yet.</summary>
+  public int PendingInputFrames => inputFrameCount;
+
+  /// <summary>
+  /// Changes the values without a break in the sound. Between two steps of changeSpeed the output
+  /// always ends at the point in the sound where the remaining input begins, so the new values can
+  /// simply carry on from there.
+  /// </summary>
+  public void ChangeTo(float speed, float pitch) {
+    remainingInputToCopyFrameCount = 0;
+    if (pitch != this.pitch) {
+      if (pitchFrameCount > 0) {
+        // The next output lies between two frames of the pitch buffer. The new rate has to start
+        // from the same place, which rateShift then moves back onto its own steps, too slowly to
+        // be heard.
+        (int oldRate, int newRate) = reducedRates(rate * this.pitch);
+        double place =
+            (double) (newRatePosition * oldRate + rateShift) / newRate - oldRatePosition;
+        rateShift = (int) (place * reducedRates(rate * pitch).NewSampleRate);
+      }
+      oldRatePosition = 0;
+      newRatePosition = 0;
+    }
+    this.speed = speed;
+    this.pitch = pitch;
   }
 
   /// <summary>Takes all the sound that is ready.</summary>
@@ -291,7 +320,7 @@ public sealed class Sonic {
   private short interpolate(short[] input, int inPos, int oldSampleRate, int newSampleRate) {
     short left = input[inPos];
     short right = input[inPos + channelCount];
-    int position = newRatePosition * oldSampleRate;
+    int position = newRatePosition * oldSampleRate + rateShift;
     int leftPosition = oldRatePosition * newSampleRate;
     int rightPosition = (oldRatePosition + 1) * newSampleRate;
     int ratio = rightPosition - position;
@@ -299,10 +328,7 @@ public sealed class Sonic {
     return (short) ((ratio * left + (width - ratio) * right) / width);
   }
 
-  private void adjustRate(float rate, int originalOutputFrameCount) {
-    if (outputFrameCount == originalOutputFrameCount) {
-      return;
-    }
+  private (int OldSampleRate, int NewSampleRate) reducedRates(float rate) {
     int newSampleRate = (int) (inputSampleRateHz / rate);
     int oldSampleRate = inputSampleRateHz;
     // Set these values to help with the integer math.
@@ -310,10 +336,19 @@ public sealed class Sonic {
       newSampleRate /= 2;
       oldSampleRate /= 2;
     }
+    return (oldSampleRate, newSampleRate);
+  }
+
+  private void adjustRate(float rate, int originalOutputFrameCount) {
+    if (outputFrameCount == originalOutputFrameCount) {
+      return;
+    }
+    (int oldSampleRate, int newSampleRate) = reducedRates(rate);
     moveNewSamplesToPitchBuffer(originalOutputFrameCount);
     // Leave at least one pitch sample in the buffer.
     for (int position = 0; position < pitchFrameCount - 1; position++) {
-      while ((oldRatePosition + 1) * newSampleRate > newRatePosition * oldSampleRate) {
+      while ((oldRatePosition + 1) * newSampleRate
+          > newRatePosition * oldSampleRate + rateShift) {
         outputBuffer =
             ensureSpaceForAdditionalFrames(
                 outputBuffer, outputFrameCount, /* additionalFrameCount= */ 1);
@@ -323,12 +358,12 @@ public sealed class Sonic {
         }
         newRatePosition++;
         outputFrameCount++;
+        rateShift = Math.Max(0, rateShift - newSampleRate / 512);
       }
       oldRatePosition++;
       if (oldRatePosition == oldSampleRate) {
         oldRatePosition = 0;
-        if (newRatePosition != newSampleRate) throw new InvalidOperationException();
-        newRatePosition = 0;
+        newRatePosition -= newSampleRate;
       }
     }
     removePitchFrames(pitchFrameCount - 1);
@@ -419,8 +454,15 @@ public sealed class Sonic {
       copyToOutput(inputBuffer, 0, inputFrameCount);
       inputFrameCount = 0;
     }
-    if (r != 1.0f) {
+    if (r != 1.0f || pitchFrameCount > 0) {
       adjustRate(r, originalOutputFrameCount);
+      if (r == 1.0f && rateShift == 0) {
+        // Back at the original pitch and in line with its frames, so they can be copied from now on
+        copyToOutput(pitchBuffer, 0, pitchFrameCount);
+        pitchFrameCount = 0;
+        oldRatePosition = 0;
+        newRatePosition = 0;
+      }
     }
   }
 

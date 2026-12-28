@@ -23,22 +23,32 @@ public sealed class TestMedia : IDisposable
 
     public string Make(string name, params string[] arguments)
     {
+        Run([.. arguments, PathOf(name)]);
+        return PathOf(name);
+    }
+
+    /// <summary>Runs FFmpeg and returns what it prints.</summary>
+    public string Describe(params string[] arguments) => Run(arguments);
+
+    private static string Run(string[] arguments)
+    {
         var libraries = Path.Combine(AppContext.BaseDirectory, "ffmpeg");
         var program = Path.Combine(libraries, OperatingSystem.IsWindows() ? "ffmpeg.exe" : "ffmpeg");
-        var start = new ProcessStartInfo(program) { RedirectStandardError = true };
+        var start = new ProcessStartInfo(program) { RedirectStandardError = true, RedirectStandardOutput = true };
         if (!OperatingSystem.IsWindows())
         {
             File.SetUnixFileMode(program, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
             start.Environment["LD_LIBRARY_PATH"] = libraries;
             start.Environment["DYLD_LIBRARY_PATH"] = libraries;
         }
-        string[] all = ["-v", "error", "-y", .. arguments, PathOf(name)];
+        string[] all = ["-v", "error", "-y", .. arguments];
         foreach (var argument in all) start.ArgumentList.Add(argument);
         using var process = Process.Start(start)!;
-        var output = process.StandardError.ReadToEnd();
+        var errors = process.StandardError.ReadToEndAsync();
+        var output = process.StandardOutput.ReadToEnd();
         process.WaitForExit();
-        Assert.True(process.ExitCode == 0, $"FFmpeg could not make {name}: {output}");
-        return PathOf(name);
+        Assert.True(process.ExitCode == 0, $"FFmpeg failed on {string.Join(' ', arguments)}: {errors.Result}");
+        return output;
     }
 
     public void Dispose() => Directory.Delete(folder, recursive: true);

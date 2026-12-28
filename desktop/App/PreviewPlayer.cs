@@ -13,7 +13,6 @@ public sealed class PreviewPlayer : IDisposable
     private const int IdleMs = 5;
     private const int QueuePollMs = 4;
     private const int FramesAhead = 4;
-    private const long MaxGapUs = 40_000;
     private const long SilenceUs = 20_000;
     private const long MaxLateUs = 80_000;
     private const long EndMarginUs = 50_000;
@@ -155,7 +154,6 @@ public sealed class PreviewPlayer : IDisposable
         var processor = new SoundProcessor(Info.SoundRate, channels, current);
         var pending = new Queue<short[]>();
         var pendingFrom = 0; // how much of the first one has been written
-        var pendingFrames = 0L;
         var mediaUs = 0L; // how far into the file the processor has been fed
         var running = false;
         var sourceEnded = false;
@@ -164,7 +162,6 @@ public sealed class PreviewPlayer : IDisposable
         {
             if (samples.Length == 0) return;
             pending.Enqueue(samples);
-            pendingFrames += samples.Length / channels;
         }
 
         // Returns false if the output is full for now
@@ -172,7 +169,6 @@ public sealed class PreviewPlayer : IDisposable
         {
             var written = output.Write(pending.Peek().AsSpan(pendingFrom));
             pendingFrom += written;
-            pendingFrames -= written / channels;
             if (pendingFrom == pending.Peek().Length)
             {
                 pending.Dequeue();
@@ -192,7 +188,6 @@ public sealed class PreviewPlayer : IDisposable
                 reader.Seek(wanted.TargetUs);
                 pending.Clear();
                 pendingFrom = 0;
-                pendingFrames = 0;
                 mediaUs = wanted.TargetUs;
                 sourceEnded = false;
                 current = edit;
@@ -222,30 +217,23 @@ public sealed class PreviewPlayer : IDisposable
             var asked = edit;
             if (asked != current)
             {
-                // What was fed in so far still comes out with the old values
-                Queue(processor.Finish());
-                clock.Change(output.WrittenFrames + pendingFrames, mediaUs, asked.Tempo);
-                processor = new SoundProcessor(Info.SoundRate, channels, asked);
+                // Applies to everything that the processor has not given out yet
+                var heldUs = processor.PendingFrames * 1_000_000L / Info.SoundRate;
+                clock.Change(output.WrittenFrames, mediaUs - heldUs, asked.Tempo);
+                processor.ChangeTo(asked);
                 current = asked;
                 continue;
             }
 
             if (!sourceEnded)
             {
-                if (reader.Read() is not { } chunk)
+                if (reader.Read() is not { } samples)
                 {
                     sourceEnded = true;
                     continue;
                 }
-                // Keeps the pictures in step if the sound starts late or has a hole in it
-                var gapUs = chunk.TimeUs - mediaUs;
-                if (gapUs > MaxGapUs)
-                {
-                    Queue(processor.Process(Silence(gapUs)));
-                    mediaUs = chunk.TimeUs;
-                }
-                Queue(processor.Process(chunk.Samples));
-                mediaUs += chunk.Samples.Length / channels * 1_000_000L / Info.SoundRate;
+                Queue(processor.Process(samples));
+                mediaUs += samples.Length / channels * 1_000_000L / Info.SoundRate;
             }
             else if (mediaUs < Info.DurationUs)
             {
