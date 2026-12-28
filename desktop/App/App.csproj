@@ -24,6 +24,10 @@
     <None Include="../THIRD_PARTY.md" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="Tests" />
+  </ItemGroup>
+
   <Import Project="../FFmpeg.targets" />
 
 </Project>

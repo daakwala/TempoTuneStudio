@@ -12,10 +12,10 @@ internal static class Program
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
 
     public static AppBuilder BuildAvaloniaApp() =>
-        AppBuilder.Configure<TrialApp>().UsePlatformDetect().LogToTrace();
+        AppBuilder.Configure<DesktopApp>().UsePlatformDetect().LogToTrace();
 }
 
-public sealed class TrialApp : Application
+public sealed partial class DesktopApp : Application
 {
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
 
@@ -26,5 +26,13 @@ public sealed class TrialApp : Application
             desktop.MainWindow = new MainWindow(desktop.Args?.FirstOrDefault());
         }
         base.OnFrameworkInitializationCompleted();
+    }
+
+    private void OnAboutClick(object? sender, EventArgs e)
+    {
+        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime { MainWindow: { } window })
+        {
+            _ = Dialogs.About(window);
+        }
     }
 }

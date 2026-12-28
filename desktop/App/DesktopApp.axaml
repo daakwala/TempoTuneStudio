@@ -1,8 +1,14 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             x:Class="TempoTuneStudio.Desktop.TrialApp"
+             x:Class="TempoTuneStudio.Desktop.DesktopApp"
              Name="TempoTuneStudio"
              RequestedThemeVariant="Default">
+  <!-- The menu with the app's name on a Mac. The system adds Hide and Quit. -->
+  <NativeMenu.Menu>
+    <NativeMenu>
+      <NativeMenuItem Header="About TempoTuneStudio" Click="OnAboutClick" />
+    </NativeMenu>
+  </NativeMenu.Menu>
   <!-- The Android app's colours: violet for pitch, teal for tempo -->
   <Application.Resources>
     <ResourceDictionary>

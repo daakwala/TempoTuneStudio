@@ -1,7 +1,7 @@
-# TempoTuneStudio for desktop: preview trial
+# TempoTuneStudio for desktop
 
-A bare window that plays a video or audio file while you change its pitch and tempo. It is a trial
-of the preview only: there is no export yet. It is written in C# with Avalonia, and runs on
+Plays a video or audio file while you change its pitch and tempo, estimates the key of the song, and
+exports the result as a video or as sound only. It is written in C# with Avalonia, and runs on
 Windows 11 and on macOS 14 or newer. No Java is involved.
 
 ## Run it from the source
@@ -28,12 +28,16 @@ so the system asks first:
   Android app uses. The tests check that its results are identical.
 - `SoundOutput.cs` plays the sound with SDL.
 - `PreviewPlayer.cs` shows each picture when the sound reaches it.
-- `Rules.cs` holds the pitch formula and number formats, and must match the Android app's
-  `PitchMath.kt` and `EditorFormat.kt`.
+- `Exporter.cs` saves the result. Pictures are copied unchanged and only shown at another pace. They
+  are compressed again if that would give more than 60 a second, or if MP4 players may not know them.
+- `KeyEstimator.cs` compares the notes that are heard with the usual mix of notes in each key.
+- `Rules.cs` holds the pitch formula, presets and number formats, and must match the Android app.
 
 `dotnet test Tests` checks these without using the speakers. See `THIRD_PARTY.md` for licences.
 
 ## Known limits
 
+- The key is an estimate for the song as a whole. Songs that change key, and closely related keys
+  such as C major and A minor, are the hardest.
 - HDR video looks washed out in the preview.
 - Bluetooth headphones play late, and the pictures do not allow for it.

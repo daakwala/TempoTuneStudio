@@ -20,6 +20,22 @@ public sealed record Edit(float Pitch = 0f, float Tempo = 1f)
     public float PitchFactor => (float)Math.Pow(2.0, Pitch / 12.0);
 }
 
+/// <summary>A combination that is offered by name. The same ones as on Android.</summary>
+public sealed record Preset(string Name, Edit Edit)
+{
+    public static readonly IReadOnlyList<Preset> All =
+    [
+        new("Original", Edit.None),
+        new("Practice", new Edit(0f, 0.75f)),
+        new("Half step down", new Edit(-1f)),
+        new("Half step up", new Edit(1f)),
+        new("Slowed", new Edit(-2f, 0.85f)),
+        new("Sped up", new Edit(3f, 1.25f)),
+        new("Deep voice", new Edit(-5f)),
+        new("High voice", new Edit(5f))
+    ];
+}
+
 /// <summary>How numbers are shown. Matches EditorFormat.kt in the Android app.</summary>
 public static class EditorFormat
 {
