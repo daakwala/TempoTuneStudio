@@ -25,7 +25,8 @@ jobs:
       matrix:
         include:
           - { name: Windows, os: windows-latest }
-          - { name: Mac, os: macos-latest }
+          # GitHub often has no free Mac with an Apple chip. Both versions can be made on an Intel one.
+          - { name: Mac, os: macos-15-intel }
     defaults:
       run:
         working-directory: desktop
@@ -53,7 +54,7 @@ jobs:
         run: |
           ./package-mac.sh osx-x64
           ./package-mac.sh osx-arm64
-          echo "APP=artifacts/osx-arm64/image/TempoTuneStudio.app/Contents/MacOS/TempoTuneStudio" >> "$GITHUB_ENV"
+          echo "APP=artifacts/osx-x64/image/TempoTuneStudio.app/Contents/MacOS/TempoTuneStudio" >> "$GITHUB_ENV"
 
       # The tests cover the player. This checks that the finished app itself starts and plays.
       - name: Start the packaged app
