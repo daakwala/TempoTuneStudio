@@ -24,7 +24,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: Windows, os: windows-latest }
+          # Belongs to the Windows 10 generation (build 20348), which the app must run on too
+          - { name: Windows, os: windows-2022 }
           # GitHub often has no free Mac with an Apple chip. Both versions can be made on an Intel one.
           - { name: Mac, os: macos-15-intel }
           # The oldest Ubuntu that the app is meant for

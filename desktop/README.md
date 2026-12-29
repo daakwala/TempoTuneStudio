@@ -3,7 +3,7 @@
 Plays a video or audio file while you change its pitch and tempo, estimates the key of the song, and
 exports the result as a video or as sound only. Files can be chosen, opened
 from other apps with "Open with", or downloaded from a link that leads straight to a media file. It is written in C# with Avalonia, and runs on
-Windows 11, macOS 14 or newer and Ubuntu 22.04 or newer. No Java is involved.
+Windows 10 and 11, macOS 14 or newer and Ubuntu 22.04 or newer. No Java is involved.
 
 ## Run it from the source
 

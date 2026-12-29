@@ -17,8 +17,8 @@ DefaultDirName={autopf}\TempoTuneStudio
 DisableProgramGroupPage=yes
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
-; Windows 11
-MinVersion=10.0.22000
+; Windows 10 version 1607, the oldest that .NET 10 runs on
+MinVersion=10.0.14393
 WizardStyle=modern
 SetupIconFile=App\Assets\icon.ico
 UninstallDisplayIcon={app}\{#Exe}
