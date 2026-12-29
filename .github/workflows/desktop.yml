@@ -42,6 +42,10 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
+      - name: Install what the FFmpeg program of the tests needs
+        if: matrix.name == 'Ubuntu'
+        run: sudo apt-get update -q && sudo apt-get install -y libpulse0 libasound2 libxcb-shm0
+
       - name: Run tests
         run: dotnet test Tests --logger "console;verbosity=detailed"
 
@@ -68,7 +72,6 @@ jobs:
         if: matrix.name == 'Ubuntu'
         run: |
           ./package-linux.sh
-          sudo apt-get update -q
           # The installed app is what gets started below
           sudo apt-get install -y ./artifacts/TempoTuneStudio-Ubuntu.deb xvfb imagemagick desktop-file-utils
           desktop-file-validate /usr/share/applications/tempotunestudio.desktop
