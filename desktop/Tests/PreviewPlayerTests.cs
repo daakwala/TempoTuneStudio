@@ -220,7 +220,7 @@ public class PreviewPlayerTests(TestMedia media, ITestOutputHelper log) : IClass
         var pace = (points[^1].Position - points[0].Position) / (points[^1].At - points[0].At);
         // How far each tenth of a second is from that pace. A position that moves in jumps, or stands
         // still at times, is off in most of them. The stand-in itself may be late once in a while.
-        var off = points.TakeWhile(p => p.At < 1_900).Select(from =>
+        var off = points.TakeWhile(p => p.At + 100 <= points[^1].At).Select(from =>
         {
             var to = points.First(p => p.At >= from.At + 100);
             return Math.Abs(to.Position - from.Position - (to.At - from.At) * pace);
