@@ -152,6 +152,37 @@ public class ExporterTests(TestMedia media, ITestOutputHelper log) : IClassFixtu
     }
 
     [Fact]
+    public void DrumBeatsStayClean()
+    {
+        var source = media.Make("drums.wav", "-f", "lavfi", "-i",
+            "aevalsrc='0.15*(sin(2*PI*220*t)+sin(2*PI*277*t)+sin(2*PI*330*t))" +
+            "+0.5*exp(-18*mod(t\\,0.5))*sin(2*PI*60*t)+0.25*exp(-40*mod(t+0.25\\,0.5))*(2*random(0)-1)':d=20:s=44100");
+        var info = MediaInfo.Read(source);
+        List<short> Sound(string path)
+        {
+            using var reader = new SoundReader(path, MediaInfo.Read(path));
+            var all = new List<short>();
+            while (reader.Read() is { } samples) all.AddRange(samples);
+            return all;
+        }
+        var (before, after) = (Sound(source), Sound(Export(source, Edit.None, ExportFormat.Sound).Path));
+        const int block = 512;
+        var worst = double.MinValue;
+        for (var start = 0; start + block <= Math.Min(before.Count, after.Count); start += block)
+        {
+            double wanted = 1, wrong = 1;
+            for (var i = start; i < start + block; i++)
+            {
+                wanted += Math.Pow(before[i], 2);
+                wrong += Math.Pow(before[i] - after[i], 2);
+            }
+            worst = Math.Max(worst, 10 * Math.Log10(wrong / wanted));
+        }
+        log.WriteLine($"Distortion at most {worst:0} dB");
+        Assert.InRange(worst, -100, -10);
+    }
+
+    [Fact]
     public void FastVideoIsLimitedToSixtyPicturesASecond()
     {
         var progress = new List<double>();

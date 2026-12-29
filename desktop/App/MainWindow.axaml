@@ -3,7 +3,7 @@
         xmlns:local="using:TempoTuneStudio.Desktop"
         x:Class="TempoTuneStudio.Desktop.MainWindow"
         Title="TempoTuneStudio" Icon="/Assets/icon.ico"
-        Width="1160" Height="780" MinWidth="820" MinHeight="660"
+        Width="1160" Height="780" MinWidth="820" MinHeight="590" WindowStartupLocation="CenterScreen"
         Background="{DynamicResource WindowBrush}">
   <DockPanel>
     <!-- Only shown where the system has no menu bar of its own, so not on a Mac -->
@@ -14,7 +14,7 @@
         <ScrollViewer>
           <StackPanel MaxWidth="560" Margin="32" VerticalAlignment="Center" Spacing="16">
             <Image Source="/Assets/logo.png" Width="64" Height="64" HorizontalAlignment="Left" />
-            <TextBlock Text="Bend the pitch and tempo of any song or video" TextWrapping="Wrap"
+            <TextBlock Text="Adjust pitch &amp; tempo&#10;of any song or video" TextWrapping="Wrap"
                        FontFamily="{StaticResource WideFont}" FontWeight="SemiBold" FontSize="36" LineHeight="42" />
             <TextBlock Text="Choose a file and listen while you change it." Classes="soft" FontSize="16" />
 
@@ -106,7 +106,7 @@
                 BorderThickness="1,0,0,0" Padding="20,16,20,20">
           <Grid RowDefinitions="*,Auto" RowSpacing="16">
             <Grid x:Name="Controls" RowDefinitions="*,Auto,Auto,Auto" RowSpacing="12">
-              <local:TunePad x:Name="Pad" MinHeight="120" MaxHeight="320"
+              <local:TunePad x:Name="Pad" MinHeight="80" MaxHeight="320"
                              Pitch="{Binding #Pitch.Value}" Tempo="{Binding #Tempo.Value}"
                              ToolTip.Tip="Drag to change pitch and tempo together. Double-click for the original."
                              ToolTip.ShowDelay="1200"

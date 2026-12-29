@@ -3,6 +3,14 @@ using Xunit.Abstractions;
 
 namespace TempoTuneStudio.Desktop.Tests;
 
+/// <summary>
+/// These tests measure time, so nothing else may keep the computer busy meanwhile. Otherwise a pause
+/// in the test itself looks like a pause in the sound.
+/// </summary>
+[CollectionDefinition(nameof(Alone), DisableParallelization = true)]
+public sealed class Alone;
+
+[Collection(nameof(Alone))]
 public class PreviewPlayerTests(TestMedia media, ITestOutputHelper log) : IClassFixture<TestMedia>
 {
     private SilentOutput output = null!;

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -44,6 +45,7 @@ public sealed partial class MainWindow : Window
     public MainWindow(string? initialFile)
     {
         InitializeComponent();
+        if (Screens.Primary is { } screen) FitInto(screen.WorkingArea.Size.ToSize(screen.Scaling));
         BuildPresets();
         BuildMenu();
         UpdateControls();
@@ -62,6 +64,14 @@ public sealed partial class MainWindow : Window
             CloseFile();
         };
         KeyDown += OnKeyDown;
+    }
+
+    /// <summary>Laptops with enlarged text have little room, often no more than 1280 by 672.</summary>
+    internal void FitInto(Size room)
+    {
+        const double titleBar = 40;
+        Width = Math.Clamp(Width, MinWidth, Math.Max(MinWidth, room.Width));
+        Height = Math.Clamp(Height, MinHeight, Math.Max(MinHeight, room.Height - titleBar));
     }
 
     private Edit CurrentEdit => Edit.Nearest(Pitch.Value, Tempo.Value / 100);

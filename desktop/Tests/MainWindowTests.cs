@@ -130,6 +130,14 @@ public sealed class MainWindowTests(TestMedia media) : IClassFixture<TestMedia>,
         control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)!.Value;
 
     [Fact]
+    public Task TheWindowFitsOnALaptop() => OnWindow(window =>
+    {
+        window.FitInto(new Size(1280, 672));
+        Assert.Equal((1160, 632), (window.Width, window.Height));
+        return Task.CompletedTask;
+    });
+
+    [Fact]
     public Task TheStartScreenComesBackAndExplainsProblems() => OnWindow(async window =>
     {
         var (home, editor) = (Get<Control>(window, "Home"), Get<Control>(window, "Editor"));

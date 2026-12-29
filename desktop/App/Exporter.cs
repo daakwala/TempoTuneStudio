@@ -258,7 +258,8 @@ internal sealed unsafe class ExportedSound : ExportTrack
             codec->time_base = new AVRational { num = 1, den = info.SoundRate };
             codec->bit_rate = 128_000 * info.SoundChannels;
             av_channel_layout_default(&codec->ch_layout, info.SoundChannels);
-        }) ?? throw ExportFile.Failed();
+            // The usual method, "twoloop", at times adds short bursts of distortion around drum beats
+        }, ("aac_coder", "fast")) ?? throw ExportFile.Failed();
         frame->format = (int)AVSampleFormat.AV_SAMPLE_FMT_FLTP;
         frame->sample_rate = info.SoundRate;
         frame->nb_samples = encoder.Codec->frame_size;
