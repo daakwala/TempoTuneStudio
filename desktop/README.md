@@ -3,7 +3,7 @@
 Plays a video or audio file while you change its pitch and tempo, estimates the key of the song, and
 exports the result as a video or as sound only. Files can be chosen, opened
 from other apps with "Open with", or downloaded from a link that leads straight to a media file. It is written in C# with Avalonia, and runs on
-Windows 11 and on macOS 14 or newer. No Java is involved.
+Windows 11, macOS 14 or newer and Ubuntu 22.04 or newer. No Java is involved.
 
 ## Run it from the source
 
@@ -22,6 +22,9 @@ so the system asks first:
 - **Windows:** extract the archive and start `TempoTuneStudio-Setup.exe`. When Windows warns, choose
   **More info**, then **Run anyway**. No administrator is needed, and the app can be removed in
   Settings > Apps. `installer.iss` makes this file with Inno Setup.
+- **Ubuntu** (Intel or AMD processor): extract the archive, open a terminal in that folder and run
+  `sudo apt install ./TempoTuneStudio-Ubuntu.deb`. To remove it: `sudo apt remove tempotunestudio`.
+  `package-linux.sh` makes this file.
 
 ## How it works
 

@@ -16,6 +16,7 @@ The desktop app includes the following software.
 - **Avalonia**, **FFmpeg.AutoGen**, **SDL3-CS**, **SkiaSharp**, **HarfBuzzSharp** and **.NET**,
   licensed under the MIT License (https://opensource.org/license/mit). Skia, inside SkiaSharp, is
   under the BSD 3-Clause License.
+- **libdrm** and **libva**, only in the Linux version, licensed under the MIT License.
 - **Archivo**, Copyright 2020 The Archivo Project Authors
   (https://github.com/Omnibus-Type/Archivo), licensed under the SIL Open Font License 1.1, which is
   in `Archivo-OFL.txt`.

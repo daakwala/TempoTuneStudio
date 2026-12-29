@@ -27,6 +27,8 @@ jobs:
           - { name: Windows, os: windows-latest }
           # GitHub often has no free Mac with an Apple chip. Both versions can be made on an Intel one.
           - { name: Mac, os: macos-15-intel }
+          # The oldest Ubuntu that the app is meant for
+          - { name: Ubuntu, os: ubuntu-22.04 }
     defaults:
       run:
         working-directory: desktop
@@ -62,6 +64,18 @@ jobs:
           ./package-mac.sh osx-arm64
           echo "APP=artifacts/osx-x64/image/TempoTuneStudio.app/Contents/MacOS/TempoTuneStudio" >> "$GITHUB_ENV"
 
+      - name: Package for Ubuntu
+        if: matrix.name == 'Ubuntu'
+        run: |
+          ./package-linux.sh
+          sudo apt-get update -q
+          # The installed app is what gets started below
+          sudo apt-get install -y ./artifacts/TempoTuneStudio-Ubuntu.deb xvfb imagemagick desktop-file-utils
+          desktop-file-validate /usr/share/applications/tempotunestudio.desktop
+          Xvfb :99 -screen 0 1280x800x24 &
+          echo "DISPLAY=:99" >> "$GITHUB_ENV"
+          echo "APP=/usr/bin/tempotunestudio" >> "$GITHUB_ENV"
+
       # The tests cover the player. This checks that the finished app itself starts and plays.
       - name: Start the packaged app
         env:
@@ -69,13 +83,16 @@ jobs:
         run: |
           ffmpeg="$(find Tests/bin -name ffmpeg.exe -o -path '*/ffmpeg/ffmpeg' -type f | head -1)"
           chmod +x "$ffmpeg"
-          DYLD_LIBRARY_PATH="$(dirname "$ffmpeg")" "$ffmpeg" -v error -f lavfi -i testsrc2=s=1280x720:d=60 \
+          libs="$(dirname "$ffmpeg")"
+          DYLD_LIBRARY_PATH="$libs" LD_LIBRARY_PATH="$libs" "$ffmpeg" -v error -f lavfi -i testsrc2=s=1280x720:d=60 \
             -f lavfi -i sine=d=60 -c:v mpeg4 -c:a aac clip.mp4
           "$APP" "$PWD/clip.mp4" > app.log 2>&1 &
           pid=$!
           sleep 12
           if [ "$RUNNER_OS" = Windows ]; then
             powershell -Command 'Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $s=[Windows.Forms.Screen]::PrimaryScreen.Bounds; $b=New-Object Drawing.Bitmap $s.Width,$s.Height; [Drawing.Graphics]::FromImage($b).CopyFromScreen(0,0,0,0,$b.Size); $b.Save("$pwd\screen.png")' || true
+          elif [ "$RUNNER_OS" = Linux ]; then
+            import -window root screen.png || true
           else
             screencapture -x screen.png || true
           fi
@@ -92,6 +109,13 @@ jobs:
           for i in $(seq 30); do test -e "$APP" || break; sleep 1; done
           test ! -e "$APP"
           ! reg query 'HKCU\Software\Classes\Applications\TempoTuneStudio.exe'
+
+      - name: Uninstall from Ubuntu
+        if: matrix.name == 'Ubuntu'
+        run: |
+          sudo apt-get remove -y tempotunestudio
+          test ! -e /usr/bin/tempotunestudio
+          test ! -e /usr/lib/tempotunestudio
 
       - name: Upload the picture of the app
         if: always()
@@ -123,4 +147,12 @@ jobs:
         with:
           name: TempoTuneStudio-Mac-Intel
           path: desktop/artifacts/TempoTuneStudio-osx-x64.dmg
+          if-no-files-found: error
+
+      - name: Upload for Ubuntu
+        if: matrix.name == 'Ubuntu'
+        uses: actions/upload-artifact@v5
+        with:
+          name: TempoTuneStudio-Ubuntu
+          path: desktop/artifacts/TempoTuneStudio-Ubuntu.deb
           if-no-files-found: error

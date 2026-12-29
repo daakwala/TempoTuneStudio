@@ -1,8 +1,8 @@
 <!--
   Downloads FFmpeg's libraries once and puts them in an "ffmpeg" folder beside the app.
 
-  They come from the JavaCPP project, which publishes the same version for Windows and Mac under
-  the LGPL. The files are plain zip archives and no Java is involved. Never use the builds whose
+  They come from the JavaCPP project, which publishes the same version for Windows, Mac and Linux
+  under the LGPL. The files are plain zip archives and no Java is involved. Never use the builds whose
   names end in "-gpl": they would put the whole app under the GPL.
 -->
 <Project>
