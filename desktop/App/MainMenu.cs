@@ -13,7 +13,9 @@ public sealed partial class MainWindow
         const KeyModifiers shift = KeyModifiers.Shift;
         var file = new NativeMenu
         {
-            Item("Open…", () => ChooseFile(), () => !opening && export == null, Key.O),
+            Item("Open…", () => ChooseFile(), () => CanOpen, Key.O),
+            Item("Open link…", FocusLink, () => CanOpen, Key.L),
+            Item("Close file", GoHome, () => CanOpen && player != null, Key.W),
             new NativeMenuItemSeparator(),
             Item("Export video with sound…", () => ChooseTarget(ExportFormat.Video), () => IsReady && HasPicture, Key.E),
             Item("Export sound only…", () => ChooseTarget(ExportFormat.Sound), () => IsReady, Key.E, shift),
@@ -35,12 +37,14 @@ public sealed partial class MainWindow
         {
             new NativeMenuItem("Presets") { Menu = presets },
             new NativeMenuItemSeparator(),
-            Item("Raise pitch", () => Pitch.Value += 0.5, CanEdit, Key.Up),
-            Item("Lower pitch", () => Pitch.Value -= 0.5, CanEdit, Key.Down),
+            Item("Compare with the original", () => Compare(!comparing), () => IsReady && CurrentEdit != Edit.None, Key.B),
+            new NativeMenuItemSeparator(),
+            Item("Raise pitch", () => StepPitch(1), CanEdit, Key.Up),
+            Item("Lower pitch", () => StepPitch(-1), CanEdit, Key.Down),
             Item("Reset pitch", () => Pitch.Value = 0, CanEdit),
             new NativeMenuItemSeparator(),
-            Item("Faster", () => Tempo.Value += 1, CanEdit, Key.Up, shift),
-            Item("Slower", () => Tempo.Value -= 1, CanEdit, Key.Down, shift),
+            Item("Faster", () => StepTempo(1), CanEdit, Key.Up, shift),
+            Item("Slower", () => StepTempo(-1), CanEdit, Key.Down, shift),
             Item("Reset tempo", () => Tempo.Value = 100, CanEdit)
         };
         var menu = new NativeMenu

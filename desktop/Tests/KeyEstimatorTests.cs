@@ -66,21 +66,34 @@ public class KeyEstimatorTests(TestMedia media) : IClassFixture<TestMedia>
         Assert.Null(Estimate([.. Enumerable.Range(0, Rate * 8).Select(_ => (short)random.Next(-9000, 9000))]));
     }
 
+    private static KeyEstimate? Estimate(string file)
+    {
+        var info = MediaInfo.Read(file);
+        using var reader = new SoundReader(file, info);
+        var estimator = new KeyEstimator(info.SoundRate, info.SoundChannels);
+        while (reader.Read() is { } samples) estimator.Listen(samples);
+        return estimator.Result();
+    }
+
     [Fact]
     public void AFileCanBeEstimated()
     {
         var file = media.Make("a major.m4a", "-f", "lavfi", "-i",
             "aevalsrc='0.2*sin(2*PI*110*t)+0.2*sin(2*PI*440*t)+0.2*sin(2*PI*554.37*t)+0.2*sin(2*PI*659.26*t)':d=5",
             "-c:a", "aac");
-        Assert.Equal("A major", KeyEstimator.Estimate(file, MediaInfo.Read(file))?.Key.ToString());
+        Assert.Equal("A major", Estimate(file)?.Key.ToString());
     }
 
     [Theory]
-    [InlineData(0f, "A minor, or C major")]
-    [InlineData(1f, "B♭ minor, or D♭ major")]
-    [InlineData(-10f, "B minor, or D major")]
-    [InlineData(0.5f, "between A minor and B♭ minor, or between C major and D♭ major")]
-    [InlineData(-0.5f, "between G♯ minor and A minor, or between B major and C major")]
-    public void KeysAreNamedAsMusiciansWriteThem(float pitch, string expected) =>
-        Assert.Equal(expected, new KeyEstimate(new(9, true), new MusicalKey(0, false)).Describe(pitch));
+    [InlineData(0f, "A minor", "C major")]
+    [InlineData(1f, "B♭ minor", "D♭ major")]
+    [InlineData(-10f, "B minor", "D major")]
+    [InlineData(0.5f, "between A minor and B♭ minor", "between C major and D♭ major")]
+    [InlineData(-0.5f, "between G♯ minor and A minor", "between B major and C major")]
+    public void KeysAreNamedAsMusiciansWriteThem(float pitch, string expected, string alternative)
+    {
+        var estimate = new KeyEstimate(new(9, true), new MusicalKey(0, false));
+        Assert.Equal(expected, estimate.Describe(pitch));
+        Assert.Equal(alternative, estimate.DescribeAlternative(pitch));
+    }
 }

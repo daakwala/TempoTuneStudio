@@ -47,7 +47,13 @@ jobs:
         if: matrix.name == 'Windows'
         run: |
           dotnet publish App -c Release -r win-x64 --self-contained -p:DebugType=none -o artifacts/TempoTuneStudio
-          echo "APP=artifacts/TempoTuneStudio/TempoTuneStudio.exe" >> "$GITHUB_ENV"
+          export MSYS_NO_PATHCONV=1 # leaves options that start with a slash alone
+          "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" /Qp installer.iss
+          # The installed app is what gets started below
+          artifacts/TempoTuneStudio-Setup.exe /VERYSILENT /SUPPRESSMSGBOXES
+          reg query 'HKCU\Software\Classes\Applications\TempoTuneStudio.exe\shell\open\command'
+          ls "$APPDATA/Microsoft/Windows/Start Menu/Programs/TempoTuneStudio.lnk"
+          echo "APP=$(cygpath "$LOCALAPPDATA")/Programs/TempoTuneStudio/TempoTuneStudio.exe" >> "$GITHUB_ENV"
 
       - name: Package for Mac
         if: matrix.name == 'Mac'
@@ -78,6 +84,15 @@ jobs:
           kill "$pid"
           test ! -s app.log
 
+      - name: Uninstall from Windows
+        if: matrix.name == 'Windows'
+        run: |
+          MSYS_NO_PATHCONV=1 "$(dirname "$APP")/unins000.exe" /VERYSILENT /SUPPRESSMSGBOXES
+          # The uninstaller goes on in a copy of itself
+          for i in $(seq 30); do test -e "$APP" || break; sleep 1; done
+          test ! -e "$APP"
+          ! reg query 'HKCU\Software\Classes\Applications\TempoTuneStudio.exe'
+
       - name: Upload the picture of the app
         if: always()
         uses: actions/upload-artifact@v5
@@ -90,8 +105,8 @@ jobs:
         if: matrix.name == 'Windows'
         uses: actions/upload-artifact@v5
         with:
-          name: TempoTuneStudio-Windows
-          path: desktop/artifacts/TempoTuneStudio
+          name: TempoTuneStudio-Windows-Setup
+          path: desktop/artifacts/TempoTuneStudio-Setup.exe
           if-no-files-found: error
 
       - name: Upload for Macs with an Apple chip

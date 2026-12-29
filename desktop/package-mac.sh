@@ -8,9 +8,10 @@ out="artifacts/$target"
 app="$out/image/TempoTuneStudio.app"
 
 rm -rf "$out"
-mkdir -p "$app/Contents/MacOS"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 dotnet publish App -c Release -r "$target" --self-contained -p:DebugType=none -o "$app/Contents/MacOS"
 cp Info.plist "$app/Contents/"
+cp icon.icns "$app/Contents/Resources/"
 ln -s /Applications "$out/image/Applications"
 
 # Not a real signature, but Macs with an Apple chip refuse to start an app without any

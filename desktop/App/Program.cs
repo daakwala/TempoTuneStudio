@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using Avalonia.Platform.Storage;
 
 namespace TempoTuneStudio.Desktop;
 
@@ -23,7 +24,19 @@ public sealed partial class DesktopApp : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            desktop.MainWindow = new MainWindow(desktop.Args?.FirstOrDefault());
+            var window = new MainWindow(desktop.Args?.FirstOrDefault());
+            desktop.MainWindow = window;
+            // A Mac sends files opened with the app this way, not on the command line
+            if (this.TryGetFeature<IActivatableLifetime>() is { } activation)
+            {
+                activation.Activated += async (_, e) =>
+                {
+                    if (e is FileActivatedEventArgs { Files: [var file, ..] } && file.TryGetLocalPath() is { } path)
+                    {
+                        await window.Open(path);
+                    }
+                };
+            }
         }
         base.OnFrameworkInitializationCompleted();
     }

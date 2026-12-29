@@ -9,6 +9,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <ApplicationIcon>Assets/icon.ico</ApplicationIcon>
     <!-- FFmpeg is called through pointers -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
@@ -21,7 +22,9 @@
     <!-- Must match the FFmpeg version in FFmpeg.targets -->
     <PackageReference Include="FFmpeg.AutoGen" Version="8.1.0" />
     <PackageReference Include="ppy.SDL3-CS" Version="2026.1217.0" />
+    <AvaloniaResource Include="Assets/**" />
     <None Include="../THIRD_PARTY.md" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Assets/Archivo-OFL.txt" CopyToOutputDirectory="PreserveNewest" Link="Archivo-OFL.txt" />
   </ItemGroup>
 
   <ItemGroup>

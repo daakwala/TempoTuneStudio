@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 
 namespace TempoTuneStudio.Desktop.Tests;
 
@@ -68,7 +69,7 @@ public sealed class MainWindowTests(TestMedia media) : IClassFixture<TestMedia>,
         Assert.Equal("Length 0:09 → 0:18", Get<TextBlock>(window, "Status").Text);
         var target = media.PathOf("from window.mp4");
         var export = window.Export(ExportFormat.Video, target);
-        Assert.False(Get<Control>(window, "PitchRow").IsEnabled);
+        Assert.False(Get<Control>(window, "Controls").IsEnabled);
         Assert.False(Get<Button>(window, "OpenButton").IsEnabled);
         Assert.False(Menu(window, "Slowed").IsEnabled);
         Assert.True(Menu(window, "Cancel export").IsEnabled);
@@ -76,7 +77,7 @@ public sealed class MainWindowTests(TestMedia media) : IClassFixture<TestMedia>,
         await export;
         Assert.Equal("Export complete: from window.mp4", Get<TextBlock>(window, "Result").Text);
         Assert.InRange(MediaInfo.Read(target).DurationUs, 17_900_000, 18_200_000);
-        Assert.True(Get<Control>(window, "PitchRow").IsEnabled);
+        Assert.True(Get<Control>(window, "Controls").IsEnabled);
         Assert.False(Get<Control>(window, "ExportPanel").IsVisible);
         Assert.True(Menu(window, "Show last export in folder").IsEnabled);
     });
@@ -87,8 +88,7 @@ public sealed class MainWindowTests(TestMedia media) : IClassFixture<TestMedia>,
         await window.Open(media.FlashAndBeep);
         var target = media.PathOf("cancelled.mp4");
         var export = window.Export(ExportFormat.Video, target);
-        ((Avalonia.Interactivity.Interactive)Get<Button>(window, "CancelButton"))
-            .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        await Click(window, "CancelButton");
         await export;
         Assert.Equal("Export cancelled", Get<TextBlock>(window, "Result").Text);
         Assert.False(File.Exists(target));
@@ -115,9 +115,120 @@ public sealed class MainWindowTests(TestMedia media) : IClassFixture<TestMedia>,
             "aevalsrc='0.2*sin(2*PI*110*t)+0.2*sin(2*PI*440*t)+0.2*sin(2*PI*554.37*t)+0.2*sin(2*PI*659.26*t)':d=5",
             "-c:a", "aac"));
         var line = Get<TextBlock>(window, "KeyLine");
-        await WaitUntil(() => line.Text!.StartsWith("Estimated key: A major"));
+        await WaitUntil(() => line.Text!.StartsWith("Key A major"));
         Get<Slider>(window, "Pitch").Value = 2;
-        Assert.Matches("→  B major", line.Text!);
+        Assert.Matches("^Key A major → B major", line.Text!);
+    });
+
+    private static Task Click(MainWindow window, string name)
+    {
+        Get<Button>(window, name).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        return Task.CompletedTask;
+    }
+
+    private static Point CentreOf(MainWindow window, Control control) =>
+        control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)!.Value;
+
+    [Fact]
+    public Task TheStartScreenComesBackAndExplainsProblems() => OnWindow(async window =>
+    {
+        var (home, editor) = (Get<Control>(window, "Home"), Get<Control>(window, "Editor"));
+        Assert.True(home.IsVisible && !editor.IsVisible);
+        await window.Open(media.FlashAndBeep);
+        Assert.True(!home.IsVisible && editor.IsVisible);
+        await Click(window, "BackButton");
+        Assert.True(home.IsVisible && !editor.IsVisible);
+        Assert.False(Menu(window, "Export sound only…").IsEnabled);
+
+        var broken = media.PathOf("broken.mp4");
+        File.WriteAllText(broken, "not a video");
+        await window.Open(broken);
+        Assert.True(home.IsVisible);
+        Assert.StartsWith("Couldn't load broken.mp4.", Get<TextBlock>(window, "HomeError").Text);
+        await window.Open(media.FlashAndBeep);
+        Assert.True(editor.IsVisible);
+        Assert.False(Get<Control>(window, "HomeError").IsVisible);
+    });
+
+    [Fact]
+    public Task LinksAreCheckedWhileTyping() => OnWindow(async window =>
+    {
+        var (link, open) = (Get<TextBox>(window, "Link"), Get<Button>(window, "OpenLinkButton"));
+        link.Text = "ftp://example.com/a.mp4";
+        await WaitUntil(() => Get<Control>(window, "LinkProblem").IsVisible);
+        Assert.False(open.IsEnabled);
+        link.Text = "https://example.com/a.mp4";
+        await WaitUntil(() => open.IsEnabled);
+        Assert.False(Get<Control>(window, "LinkProblem").IsVisible);
+    });
+
+    [Fact]
+    public Task ALinkOpensAndItsDownloadIsDeletedAfterwards() => OnWindow(async window =>
+    {
+        using var server = new TestServer(File.ReadAllBytes(media.FlashAndBeep));
+        await window.OpenLink(server.Address + "my%20clip.mp4");
+        Assert.Equal("my clip.mp4", Get<TextBlock>(window, "Message").Text);
+        Assert.Single(TestServer.Downloads("my clip.mp4"));
+        await Click(window, "BackButton");
+        Assert.Empty(TestServer.Downloads("my clip.mp4"));
+
+        await window.OpenLink(server.Address + "missing");
+        Assert.Equal("The server answered with error 404", Get<TextBlock>(window, "HomeError").Text);
+        Assert.True(Get<Control>(window, "LinkPanel").IsVisible);
+    });
+
+    [Fact]
+    public Task ThePresetThatMatchesIsMarked() => OnWindow(async window =>
+    {
+        await window.Open(media.FlashAndBeep);
+        string[] Marked() => [.. Get<Panel>(window, "Presets").Children.OfType<Button>()
+            .Where(b => b.Classes.Contains("on")).Select(b => (string)b.Content!)];
+        Assert.Equal(["Original"], Marked());
+        Get<Slider>(window, "Pitch").Value = -1;
+        Assert.Equal(["Half step down"], Marked());
+        Get<Slider>(window, "Tempo").Value = 99;
+        Assert.Empty(Marked());
+    });
+
+    [Fact]
+    public Task ThePadChangesBothValues() => OnWindow(async window =>
+    {
+        await window.Open(media.FlashAndBeep);
+        window.UpdateLayout();
+        var pad = Get<TunePad>(window, "Pad");
+        var (pitch, tempo) = (Get<Slider>(window, "Pitch"), Get<Slider>(window, "Tempo"));
+        Point At(double p, double t) => pad.TranslatePoint(pad.PointOf(p, t), window)!.Value;
+
+        window.MouseDown(At(0, 100), MouseButton.Left);
+        window.MouseMove(At(6, 150));
+        Assert.InRange(pitch.Value, 5.5, 6.5);
+        Assert.InRange(tempo.Value, 148, 152);
+        window.MouseMove(new Point(0, 5000)); // stops at the edge
+        Assert.Equal((-12, 50), (pitch.Value, tempo.Value));
+        window.MouseMove(At(4, 100) + new Point(2, 0)); // close to the original tempo
+        Assert.Equal(100, tempo.Value);
+        window.MouseUp(At(4, 100), MouseButton.Left);
+        window.MouseMove(At(-6, 60));
+        Assert.Equal(100, tempo.Value);
+    });
+
+    [Fact]
+    public Task HoldingPlaysTheOriginalAndGoesBackToThePause() => OnWindow(async window =>
+    {
+        await window.Open(media.FlashAndBeep);
+        var button = Get<HoldButton>(window, "CompareButton");
+        Assert.False(button.IsEnabled);
+        Get<Slider>(window, "Pitch").Value = 3;
+        Assert.True(button.IsEnabled);
+        window.UpdateLayout();
+        await Click(window, "PlayButton");
+        Assert.False(window.IsPlaying);
+
+        window.MouseDown(CentreOf(window, button), MouseButton.Left);
+        Assert.Equal((true, Edit.None), (window.IsPlaying, window.PlayedEdit));
+        Assert.Equal(3, Get<Slider>(window, "Pitch").Value);
+        window.MouseUp(CentreOf(window, button), MouseButton.Left);
+        Assert.Equal((false, new Edit(3, 1)), (window.IsPlaying, window.PlayedEdit));
     });
 
     [Fact]

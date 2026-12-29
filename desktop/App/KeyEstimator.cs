@@ -21,9 +21,10 @@ public readonly record struct MusicalKey(int Tonic, bool IsMinor)
 /// <param name="Alternative">The second choice, if it is nearly as likely.</param>
 public sealed record KeyEstimate(MusicalKey Key, MusicalKey? Alternative)
 {
-    /// <summary>The keys as they sound after a change of pitch, such as "A minor, or C major".</summary>
-    public string Describe(float pitch) =>
-        Alternative is { } other ? $"{Name(Key, pitch)}, or {Name(other, pitch)}" : Name(Key, pitch);
+    /// <summary>The key as it sounds after a change of pitch, such as "A minor".</summary>
+    public string Describe(float pitch) => Name(Key, pitch);
+
+    public string? DescribeAlternative(float pitch) => Alternative is { } other ? Name(other, pitch) : null;
 
     private static string Name(MusicalKey key, float pitch)
     {
@@ -91,19 +92,6 @@ public sealed class KeyEstimator
         for (var i = 0; i < Size; i++) window[i] = Hann(i, Size);
     }
 
-    /// <summary>Listens to a whole file. Null if no key stands out, as in speech or drums.</summary>
-    public static KeyEstimate? Estimate(string path, MediaInfo info, CancellationToken cancel = default)
-    {
-        using var reader = new SoundReader(path, info);
-        var estimator = new KeyEstimator(info.SoundRate, info.SoundChannels);
-        while (reader.Read() is { } samples)
-        {
-            cancel.ThrowIfCancellationRequested();
-            estimator.Listen(samples);
-        }
-        return estimator.Result();
-    }
-
     public void Listen(ReadOnlySpan<short> samples)
     {
         for (var i = 0; i + channels <= samples.Length; i += channels)
@@ -121,6 +109,7 @@ public sealed class KeyEstimator
         }
     }
 
+    /// <summary>The key of everything heard. Null if none stands out, as in speech or drums.</summary>
     public KeyEstimate? Result()
     {
         var scores = Scores();

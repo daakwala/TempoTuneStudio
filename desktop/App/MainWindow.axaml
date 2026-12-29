@@ -2,77 +2,216 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="using:TempoTuneStudio.Desktop"
         x:Class="TempoTuneStudio.Desktop.MainWindow"
-        Title="TempoTuneStudio"
-        Width="900" Height="780" MinWidth="600" MinHeight="540"
+        Title="TempoTuneStudio" Icon="/Assets/icon.ico"
+        Width="1160" Height="780" MinWidth="820" MinHeight="660"
         Background="{DynamicResource WindowBrush}">
   <DockPanel>
     <!-- Only shown where the system has no menu bar of its own, so not on a Mac -->
     <NativeMenuBar DockPanel.Dock="Top" />
 
-    <Grid Margin="20" RowDefinitions="Auto,*,Auto,Auto,Auto,Auto,Auto" RowSpacing="12">
+    <Panel>
+      <Grid x:Name="Home" RowDefinitions="*,Auto">
+        <ScrollViewer>
+          <StackPanel MaxWidth="560" Margin="32" VerticalAlignment="Center" Spacing="16">
+            <Image Source="/Assets/logo.png" Width="64" Height="64" HorizontalAlignment="Left" />
+            <TextBlock Text="Bend the pitch and tempo of any song or video" TextWrapping="Wrap"
+                       FontFamily="{StaticResource WideFont}" FontWeight="SemiBold" FontSize="36" LineHeight="42" />
+            <TextBlock Text="Choose a file and listen while you change it." Classes="soft" FontSize="16" />
 
-      <DockPanel Grid.Row="0" HorizontalSpacing="12">
-        <Button x:Name="OpenButton" Content="Open file" Click="OnOpenClick" />
-        <Button x:Name="ExportButton" DockPanel.Dock="Right" Content="Export" Classes="accent" IsEnabled="False"
-                Click="OnExportClick" />
-        <TextBlock x:Name="Message" VerticalAlignment="Center"
-                   TextTrimming="CharacterEllipsis" Text="Open a video or audio file to start" />
-      </DockPanel>
+            <TextBlock x:Name="HomeError" IsVisible="False" Foreground="{DynamicResource ErrorBrush}"
+                       TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" />
 
-      <Border Grid.Row="1" Background="Black">
-        <Panel>
-          <local:PictureView x:Name="Picture" />
-          <TextBlock x:Name="SoundOnly" Text="Sound only" Foreground="White" IsVisible="False"
-                     HorizontalAlignment="Center" VerticalAlignment="Center" />
-        </Panel>
-      </Border>
+            <Button x:Name="OpenButton" Classes="main" FontSize="16" Padding="24,13" Margin="0,8,0,8" Click="OnOpenClick">
+              <StackPanel Orientation="Horizontal" Spacing="10">
+                <PathIcon Data="{StaticResource FolderIcon}" Width="18" Height="18" />
+                <TextBlock Text="Choose a file" />
+              </StackPanel>
+            </Button>
 
-      <Panel Grid.Row="2">
-        <DockPanel x:Name="ExportPanel" IsVisible="False" HorizontalSpacing="16">
-          <Button x:Name="CancelButton" DockPanel.Dock="Right" Content="Cancel export" Click="OnCancelClick" />
-          <TextBlock x:Name="ExportPercent" DockPanel.Dock="Right" VerticalAlignment="Center" Width="40" />
-          <ProgressBar x:Name="ExportProgress" Maximum="1" VerticalAlignment="Center"
-                       AutomationProperties.Name="Export progress" />
-        </DockPanel>
-        <DockPanel x:Name="ResultPanel" IsVisible="False" HorizontalSpacing="16">
-          <Button x:Name="ShowButton" DockPanel.Dock="Right" Content="Show in folder" Click="OnShowClick" />
-          <TextBlock x:Name="Result" VerticalAlignment="Center" TextWrapping="Wrap" />
-        </DockPanel>
-      </Panel>
-
-      <Grid x:Name="Transport" Grid.Row="3" ColumnDefinitions="100,*,Auto" ColumnSpacing="16" IsEnabled="False">
-        <Button x:Name="PlayButton" Grid.Column="0" Content="Play" Click="OnPlayClick"
-                HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
-        <Slider x:Name="Seek" Grid.Column="1" VerticalAlignment="Center"
-                AutomationProperties.Name="Position" ValueChanged="OnPositionChanged" />
-        <TextBlock x:Name="Time" Grid.Column="2" VerticalAlignment="Center" Text="0:00 / 0:00" />
+            <Panel>
+              <StackPanel x:Name="LinkPanel" Spacing="8">
+                <TextBlock Text="Or open a link to a video or audio file" Classes="caption" />
+                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                  <TextBox x:Name="Link" PlaceholderText="https://example.com/video.mp4" CornerRadius="8" Padding="12,9"
+                           AutomationProperties.Name="Link to a file"
+                           TextChanged="OnLinkChanged" KeyDown="OnLinkKeyDown" />
+                  <Button Grid.Column="1" Classes="soft" Content="Paste" VerticalAlignment="Stretch"
+                          AutomationProperties.Name="Paste link" Click="OnPasteClick" />
+                  <Button x:Name="OpenLinkButton" Grid.Column="2" Classes="soft" Content="Open link" IsEnabled="False"
+                          VerticalAlignment="Stretch" Click="OnOpenLinkClick" />
+                </Grid>
+                <TextBlock x:Name="LinkProblem" Foreground="{DynamicResource ErrorBrush}" FontSize="12"
+                           IsVisible="False" />
+              </StackPanel>
+              <Grid x:Name="DownloadPanel" ColumnDefinitions="*,Auto" ColumnSpacing="16" IsVisible="False">
+                <StackPanel Spacing="8" VerticalAlignment="Center">
+                  <TextBlock x:Name="DownloadText" Text="Downloading…" />
+                  <ProgressBar x:Name="DownloadProgress" Maximum="1" AutomationProperties.Name="Download progress" />
+                </StackPanel>
+                <Button x:Name="CancelDownloadButton" Grid.Column="1" Classes="soft" Content="Cancel download"
+                        Click="OnCancelDownloadClick" />
+              </Grid>
+            </Panel>
+          </StackPanel>
+        </ScrollViewer>
+        <local:Waveform Grid.Row="1" IsPattern="True" Height="96" Margin="0,0,0,28"
+                        PlayedBrush="{DynamicResource PitchLineBrush}" RestBrush="{DynamicResource TempoLineBrush}" />
       </Grid>
 
-      <Grid Grid.Row="4" ColumnDefinitions="*,Auto" ColumnSpacing="16">
-        <TextBlock x:Name="KeyLine" TextWrapping="Wrap" Foreground="{DynamicResource PitchBrush}" />
-        <TextBlock x:Name="Status" Grid.Column="1" />
-      </Grid>
+      <Grid x:Name="Editor" IsVisible="False" ColumnDefinitions="*,340">
+        <Grid Margin="20,12,20,20" RowDefinitions="Auto,*,64,Auto" RowSpacing="14">
+          <DockPanel HorizontalSpacing="8">
+            <Button x:Name="BackButton" Classes="flat square" ToolTip.Tip="Back to the start screen"
+                    AutomationProperties.Name="Back" Click="OnBackClick">
+              <PathIcon Data="{StaticResource BackIcon}" Width="18" Height="18" />
+            </Button>
+            <TextBlock x:Name="Message" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"
+                       TextTrimming="CharacterEllipsis" />
+          </DockPanel>
 
-      <Grid x:Name="PitchRow" Grid.Row="5" ColumnDefinitions="64,*,72,Auto" ColumnSpacing="12">
-        <TextBlock Text="Pitch" VerticalAlignment="Center" />
-        <Slider x:Name="Pitch" Grid.Column="1" Minimum="-12" Maximum="12" SmallChange="0.5" LargeChange="1"
-                TickFrequency="0.5" IsSnapToTickEnabled="True" Foreground="{DynamicResource PitchBrush}"
-                AutomationProperties.Name="Pitch" ValueChanged="OnEditChanged" />
-        <TextBlock x:Name="PitchValue" Grid.Column="2" VerticalAlignment="Center"
-                   Foreground="{DynamicResource PitchBrush}" Text="0 st" />
-        <Button Grid.Column="3" Content="Reset" AutomationProperties.Name="Reset pitch" Click="OnResetPitch" />
-      </Grid>
+          <Border Grid.Row="1" Background="{DynamicResource StageBrush}" CornerRadius="10" ClipToBounds="True">
+            <Panel>
+              <local:PictureView x:Name="Picture" />
+              <!-- A song has no picture, so its key takes the stage -->
+              <StackPanel x:Name="SoundOnly" IsVisible="False" VerticalAlignment="Center" Margin="24" Spacing="4">
+                <TextBlock x:Name="StageCaption" Foreground="#9DABA6" HorizontalAlignment="Center" />
+                <TextBlock x:Name="StageKey" Foreground="#EEF3F0" FontFamily="{StaticResource WideFont}"
+                           FontWeight="SemiBold" FontSize="44" TextWrapping="Wrap" TextAlignment="Center" />
+              </StackPanel>
+            </Panel>
+          </Border>
 
-      <Grid x:Name="TempoRow" Grid.Row="6" ColumnDefinitions="64,*,72,Auto" ColumnSpacing="12">
-        <TextBlock Text="Tempo" VerticalAlignment="Center" />
-        <Slider x:Name="Tempo" Grid.Column="1" Minimum="50" Maximum="200" Value="100" SmallChange="1" LargeChange="5"
-                TickFrequency="1" IsSnapToTickEnabled="True"
-                Foreground="{DynamicResource TempoBrush}"
-                AutomationProperties.Name="Tempo" ValueChanged="OnEditChanged" />
-        <TextBlock x:Name="TempoValue" Grid.Column="2" VerticalAlignment="Center"
-                   Foreground="{DynamicResource TempoBrush}" Text="100%" />
-        <Button Grid.Column="3" Content="Reset" AutomationProperties.Name="Reset tempo" Click="OnResetTempo" />
+          <Panel x:Name="Transport" Grid.Row="2">
+            <local:Waveform x:Name="Wave" PlayedBrush="{DynamicResource InkBrush}" RestBrush="{DynamicResource WaveBrush}" />
+            <Slider x:Name="Seek" Classes="seek" AutomationProperties.Name="Position"
+                    ValueChanged="OnPositionChanged" />
+          </Panel>
+
+          <Grid Grid.Row="3" ColumnDefinitions="Auto,Auto,*" ColumnSpacing="14">
+            <Button x:Name="PlayButton" Classes="main play" Click="OnPlayClick">
+              <PathIcon x:Name="PlayIcon" Data="{StaticResource PlayIcon}" />
+            </Button>
+            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+              <TextBlock x:Name="Time" FontFeatures="tnum" FontWeight="SemiBold" />
+              <TextBlock x:Name="Status" Classes="caption" FontFeatures="tnum" />
+            </StackPanel>
+            <StackPanel Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center">
+              <TextBlock x:Name="KeyLine" FontWeight="SemiBold" TextWrapping="Wrap" TextAlignment="Right" />
+              <TextBlock x:Name="KeyOther" Classes="caption" TextWrapping="Wrap" TextAlignment="Right" />
+            </StackPanel>
+          </Grid>
+        </Grid>
+
+        <Border Grid.Column="1" Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource LineBrush}"
+                BorderThickness="1,0,0,0" Padding="20,16,20,20">
+          <Grid RowDefinitions="*,Auto" RowSpacing="16">
+            <Grid x:Name="Controls" RowDefinitions="*,Auto,Auto,Auto" RowSpacing="12">
+              <local:TunePad x:Name="Pad" MinHeight="120" MaxHeight="320"
+                             Pitch="{Binding #Pitch.Value}" Tempo="{Binding #Tempo.Value}"
+                             ToolTip.Tip="Drag to change pitch and tempo together. Double-click for the original."
+                             ToolTip.ShowDelay="1200"
+                             Background="{DynamicResource PadBrush}" LineBrush="{DynamicResource WaveBrush}"
+                             TextBrush="{DynamicResource SoftTextBrush}" InkBrush="{DynamicResource InkBrush}"
+                             PitchBrush="{DynamicResource PitchLineBrush}" TempoBrush="{DynamicResource TempoLineBrush}" />
+              <StackPanel Grid.Row="1" Spacing="8">
+              <StackPanel Spacing="2">
+                <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="6">
+                  <StackPanel>
+                    <TextBlock Text="Pitch, in semitones" Classes="caption" />
+                    <TextBlock x:Name="PitchValue" Classes="value" Foreground="{DynamicResource PitchBrush}" Text="0" />
+                  </StackPanel>
+                  <Button x:Name="ResetPitch" Grid.Column="1" Classes="flat square" ToolTip.Tip="Reset pitch"
+                          AutomationProperties.Name="Reset pitch" Click="OnResetPitch">
+                    <PathIcon Data="{StaticResource ResetIcon}" Width="16" Height="16" />
+                  </Button>
+                  <RepeatButton x:Name="PitchDown" Grid.Column="2" Classes="step"
+                                AutomationProperties.Name="Lower pitch by half a semitone" Click="OnPitchDown">
+                    <PathIcon Data="{StaticResource RemoveIcon}" Width="14" Height="14" />
+                  </RepeatButton>
+                  <RepeatButton x:Name="PitchUp" Grid.Column="3" Classes="step"
+                                AutomationProperties.Name="Raise pitch by half a semitone" Click="OnPitchUp">
+                    <PathIcon Data="{StaticResource AddIcon}" Width="14" Height="14" />
+                  </RepeatButton>
+                </Grid>
+                <Panel>
+                  <local:FaderLine From="-12" To="12" Original="0" Value="{Binding #Pitch.Value}"
+                                   Fill="{DynamicResource PitchLineBrush}" LineBrush="{DynamicResource LineBrush}" />
+                  <Slider x:Name="Pitch" Classes="fader" Minimum="-12" Maximum="12" Value="0"
+                          SmallChange="0.5" LargeChange="1" TickFrequency="0.5" IsSnapToTickEnabled="True"
+                          AutomationProperties.Name="Pitch, in semitones" ValueChanged="OnEditChanged" />
+                </Panel>
+              </StackPanel>
+              <StackPanel Spacing="2">
+                <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="6">
+                  <StackPanel>
+                    <TextBlock Text="Tempo" Classes="caption" />
+                    <TextBlock x:Name="TempoValue" Classes="value" Foreground="{DynamicResource TempoBrush}" Text="100%" />
+                  </StackPanel>
+                  <Button x:Name="ResetTempo" Grid.Column="1" Classes="flat square" ToolTip.Tip="Reset tempo"
+                          AutomationProperties.Name="Reset tempo" Click="OnResetTempo">
+                    <PathIcon Data="{StaticResource ResetIcon}" Width="16" Height="16" />
+                  </Button>
+                  <RepeatButton x:Name="TempoDown" Grid.Column="2" Classes="step"
+                                AutomationProperties.Name="Slow down by 1 percent" Click="OnTempoDown">
+                    <PathIcon Data="{StaticResource RemoveIcon}" Width="14" Height="14" />
+                  </RepeatButton>
+                  <RepeatButton x:Name="TempoUp" Grid.Column="3" Classes="step"
+                                AutomationProperties.Name="Speed up by 1 percent" Click="OnTempoUp">
+                    <PathIcon Data="{StaticResource AddIcon}" Width="14" Height="14" />
+                  </RepeatButton>
+                </Grid>
+                <Panel>
+                  <local:FaderLine From="50" To="200" Original="100" Value="{Binding #Tempo.Value}"
+                                   Fill="{DynamicResource TempoLineBrush}" LineBrush="{DynamicResource LineBrush}" />
+                  <Slider x:Name="Tempo" Classes="fader" Minimum="50" Maximum="200" Value="100"
+                          SmallChange="1" LargeChange="5" TickFrequency="1" IsSnapToTickEnabled="True"
+                          AutomationProperties.Name="Tempo" ValueChanged="OnEditChanged" />
+                </Panel>
+              </StackPanel>
+              </StackPanel>
+              <UniformGrid x:Name="Presets" Grid.Row="2" Columns="2" Margin="0,0,-6,-6" />
+              <local:HoldButton x:Name="CompareButton" Grid.Row="3" Classes="soft" Content="Hold to hear the original"
+                                HorizontalAlignment="Stretch" Padding="14,10" />
+            </Grid>
+
+            <Panel Grid.Row="1">
+              <Button x:Name="ExportButton" Classes="main" HorizontalAlignment="Stretch" FontSize="16" Padding="14,12"
+                      Click="OnExportClick">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                  <PathIcon Data="{StaticResource ExportIcon}" Width="16" Height="16" />
+                  <TextBlock Text="Export" />
+                </StackPanel>
+              </Button>
+              <Grid x:Name="ExportPanel" IsVisible="False" ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                <StackPanel VerticalAlignment="Center" Spacing="6">
+                  <TextBlock x:Name="ExportPercent" FontFeatures="tnum" />
+                  <ProgressBar x:Name="ExportProgress" Maximum="1" MinWidth="0" AutomationProperties.Name="Export progress" />
+                </StackPanel>
+                <Button x:Name="CancelButton" Grid.Column="1" Classes="soft" Content="Cancel export"
+                        Click="OnCancelClick" />
+              </Grid>
+            </Panel>
+          </Grid>
+        </Border>
+
+        <!-- Lies on the stage until it is answered or another file is opened -->
+        <Border x:Name="ResultPanel" IsVisible="False" Background="{DynamicResource PanelBrush}" CornerRadius="10"
+                BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" Padding="16,12"
+                VerticalAlignment="Top" HorizontalAlignment="Center" Margin="36,76,36,20" BoxShadow="0 6 24 0 #50000000">
+          <StackPanel Spacing="10">
+            <TextBlock x:Name="Result" TextWrapping="Wrap" FontWeight="SemiBold" AutomationProperties.LiveSetting="Polite" />
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <StackPanel x:Name="ResultActions" Orientation="Horizontal" Spacing="8">
+                <Button Classes="soft" Content="Open" Click="OnOpenResultClick" />
+                <Button Classes="soft" Content="Show in folder" Click="OnShowClick" />
+                <Button Classes="soft" Content="Copy to share" Click="OnCopyResultClick"
+                        ToolTip.Tip="Copies the file, so that you can paste it into a message or an email" />
+              </StackPanel>
+              <Button Classes="flat" Content="Done" Click="OnDoneClick" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
       </Grid>
-    </Grid>
+    </Panel>
   </DockPanel>
 </Window>

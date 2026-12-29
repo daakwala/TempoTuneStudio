@@ -1,7 +1,8 @@
 # TempoTuneStudio for desktop
 
 Plays a video or audio file while you change its pitch and tempo, estimates the key of the song, and
-exports the result as a video or as sound only. It is written in C# with Avalonia, and runs on
+exports the result as a video or as sound only. Files can be chosen, opened
+from other apps with "Open with", or downloaded from a link that leads straight to a media file. It is written in C# with Avalonia, and runs on
 Windows 11 and on macOS 14 or newer. No Java is involved.
 
 ## Run it from the source
@@ -18,8 +19,9 @@ so the system asks first:
 
 - **Mac:** open the disk image, drag the app to Applications and open it. When macOS refuses, go to
   System Settings > Privacy & Security and choose **Open Anyway**.
-- **Windows:** extract the whole archive and start `TempoTuneStudio.exe`. When Windows warns, choose
-  **More info**, then **Run anyway**.
+- **Windows:** extract the archive and start `TempoTuneStudio-Setup.exe`. When Windows warns, choose
+  **More info**, then **Run anyway**. No administrator is needed, and the app can be removed in
+  Settings > Apps. `installer.iss` makes this file with Inno Setup.
 
 ## How it works
 
@@ -31,6 +33,9 @@ so the system asks first:
 - `Exporter.cs` saves the result. Pictures are copied unchanged and only shown at another pace. They
   are compressed again if that would give more than 60 a second, or if MP4 players may not know them.
 - `KeyEstimator.cs` compares the notes that are heard with the usual mix of notes in each key.
+- `Links.cs` downloads files from links to a temporary folder, which is emptied afterwards.
+- `TunePad.cs` and `Waveform.cs` draw the pad for pitch and tempo and the timeline. Colours are in
+  `DesktopApp.axaml` and shapes in `Styles.axaml`. Orange always means pitch and blue means tempo.
 - `Rules.cs` holds the pitch formula, presets and number formats, and must match the Android app.
 
 `dotnet test Tests` checks these without using the speakers. See `THIRD_PARTY.md` for licences.
