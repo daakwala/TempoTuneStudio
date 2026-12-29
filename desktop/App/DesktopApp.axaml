@@ -2,7 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="TempoTuneStudio.Desktop.DesktopApp"
              Name="TempoTuneStudio"
-             RequestedThemeVariant="Default">
+             RequestedThemeVariant="Dark">
   <!-- The menu with the app's name on a Mac. The system adds Hide and Quit. -->
   <NativeMenu.Menu>
     <NativeMenu>
@@ -12,43 +12,28 @@
   <!-- Orange always means pitch and blue always means tempo. Everything else stays neutral. -->
   <Application.Resources>
     <ResourceDictionary>
-      <ResourceDictionary.ThemeDictionaries>
-        <ResourceDictionary x:Key="Light">
-          <SolidColorBrush x:Key="PitchBrush" Color="#C9430F" />
-          <SolidColorBrush x:Key="PitchLineBrush" Color="#F2622E" />
-          <SolidColorBrush x:Key="TempoBrush" Color="#2D5BFF" />
-          <SolidColorBrush x:Key="TempoLineBrush" Color="#2D5BFF" />
-          <SolidColorBrush x:Key="WindowBrush" Color="#F1F4F2" />
-          <SolidColorBrush x:Key="PanelBrush" Color="#FFFFFF" />
-          <SolidColorBrush x:Key="PadBrush" Color="#E9EEEB" />
-          <SolidColorBrush x:Key="StageBrush" Color="#0D1412" />
-          <SolidColorBrush x:Key="InkBrush" Color="#14201D" />
-          <SolidColorBrush x:Key="OnInkBrush" Color="#FFFFFF" />
-          <SolidColorBrush x:Key="SoftTextBrush" Color="#55625E" />
-          <SolidColorBrush x:Key="LineBrush" Color="#D3DBD7" />
-          <SolidColorBrush x:Key="WaveBrush" Color="#B4C0BB" />
-          <SolidColorBrush x:Key="QuietBrush" Color="#E5EAE7" />
-          <SolidColorBrush x:Key="ErrorBrush" Color="#B3261E" />
-        </ResourceDictionary>
-        <ResourceDictionary x:Key="Dark">
-          <SolidColorBrush x:Key="PitchBrush" Color="#FF8A5C" />
-          <SolidColorBrush x:Key="PitchLineBrush" Color="#FF7A45" />
-          <SolidColorBrush x:Key="TempoBrush" Color="#8FABFF" />
-          <SolidColorBrush x:Key="TempoLineBrush" Color="#7C9BFF" />
-          <SolidColorBrush x:Key="WindowBrush" Color="#0F1614" />
-          <SolidColorBrush x:Key="PanelBrush" Color="#17201D" />
-          <SolidColorBrush x:Key="PadBrush" Color="#0F1614" />
-          <SolidColorBrush x:Key="StageBrush" Color="#080C0B" />
-          <SolidColorBrush x:Key="InkBrush" Color="#EEF3F0" />
-          <SolidColorBrush x:Key="OnInkBrush" Color="#14201D" />
-          <SolidColorBrush x:Key="SoftTextBrush" Color="#9DABA6" />
-          <SolidColorBrush x:Key="LineBrush" Color="#2B3733" />
-          <SolidColorBrush x:Key="WaveBrush" Color="#46544F" />
-          <SolidColorBrush x:Key="QuietBrush" Color="#24302C" />
-          <SolidColorBrush x:Key="ErrorBrush" Color="#F2B8B5" />
-        </ResourceDictionary>
-      </ResourceDictionary.ThemeDictionaries>
+      <SolidColorBrush x:Key="PitchBrush" Color="#FF8A5C" />
+      <SolidColorBrush x:Key="PitchLineBrush" Color="#FF7A45" />
+      <SolidColorBrush x:Key="TempoBrush" Color="#8FABFF" />
+      <SolidColorBrush x:Key="TempoLineBrush" Color="#7C9BFF" />
+      <SolidColorBrush x:Key="WindowBrush" Color="#0F1614" />
+      <SolidColorBrush x:Key="PanelBrush" Color="#17201D" />
+      <SolidColorBrush x:Key="PadBrush" Color="#0F1614" />
+      <SolidColorBrush x:Key="StageBrush" Color="#080C0B" />
+      <SolidColorBrush x:Key="InkBrush" Color="#EEF3F0" />
+      <SolidColorBrush x:Key="OnInkBrush" Color="#14201D" />
+      <SolidColorBrush x:Key="SoftTextBrush" Color="#9DABA6" />
+      <SolidColorBrush x:Key="LineBrush" Color="#2B3733" />
+      <SolidColorBrush x:Key="WaveBrush" Color="#46544F" />
+      <SolidColorBrush x:Key="QuietBrush" Color="#24302C" />
+      <SolidColorBrush x:Key="ErrorBrush" Color="#F2B8B5" />
 
+      <!-- Menus and lists that open, in place of Fluent's plain grey -->
+      <SolidColorBrush x:Key="MenuFlyoutPresenterBackground" Color="#17201D" />
+      <SolidColorBrush x:Key="MenuFlyoutPresenterBorderBrush" Color="#2B3733" />
+
+      <!-- Used by everything that Fluent draws, also outside the window -->
+      <FontFamily x:Key="ContentControlThemeFontFamily">avares://TempoTuneStudio/Assets#Archivo</FontFamily>
       <FontFamily x:Key="WideFont">avares://TempoTuneStudio/Assets#Archivo Expanded</FontFamily>
 
       <StreamGeometry x:Key="AddIcon">M19,13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z</StreamGeometry>
@@ -64,7 +49,6 @@
   <Application.Styles>
     <FluentTheme>
       <FluentTheme.Palettes>
-        <ColorPaletteResources x:Key="Light" Accent="#2D5BFF" />
         <ColorPaletteResources x:Key="Dark" Accent="#7C9BFF" />
       </FluentTheme.Palettes>
     </FluentTheme>

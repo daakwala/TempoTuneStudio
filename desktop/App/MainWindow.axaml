@@ -74,8 +74,8 @@
               <local:PictureView x:Name="Picture" />
               <!-- A song has no picture, so its key takes the stage -->
               <StackPanel x:Name="SoundOnly" IsVisible="False" VerticalAlignment="Center" Margin="24" Spacing="4">
-                <TextBlock x:Name="StageCaption" Foreground="#9DABA6" HorizontalAlignment="Center" />
-                <TextBlock x:Name="StageKey" Foreground="#EEF3F0" FontFamily="{StaticResource WideFont}"
+                <TextBlock x:Name="StageCaption" Classes="soft" HorizontalAlignment="Center" />
+                <TextBlock x:Name="StageKey" FontFamily="{StaticResource WideFont}"
                            FontWeight="SemiBold" FontSize="44" TextWrapping="Wrap" TextAlignment="Center" />
               </StackPanel>
             </Panel>

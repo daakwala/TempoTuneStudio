@@ -12,12 +12,12 @@ internal static class Dialogs
     public static Task<bool> Ask(Window owner, string title, string text, string no, string yes)
     {
         var window = Create(title, 440);
-        var noButton = new Button { Content = no, IsCancel = true, IsDefault = true };
-        var yesButton = new Button { Content = yes };
+        var noButton = new Button { Classes = { "main" }, Content = no, IsCancel = true, IsDefault = true };
+        var yesButton = new Button { Classes = { "soft" }, Content = yes };
         noButton.Click += (_, _) => window.Close(false);
         yesButton.Click += (_, _) => window.Close(true);
         window.Content = Column(
-            new TextBlock { Text = title, FontWeight = FontWeight.Bold },
+            new TextBlock { Text = title, FontWeight = FontWeight.SemiBold },
             new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap },
             Buttons(yesButton, noButton));
         window.Opened += (_, _) => noButton.Focus();
@@ -27,11 +27,11 @@ internal static class Dialogs
     public static Task About(Window owner)
     {
         var window = Create("About TempoTuneStudio", 560);
-        var close = new Button { Content = "Close", IsCancel = true, IsDefault = true };
+        var close = new Button { Classes = { "soft" }, Content = "Close", IsCancel = true, IsDefault = true };
         close.Click += (_, _) => window.Close();
         var parts = Path.Combine(AppContext.BaseDirectory, "THIRD_PARTY.md");
         window.Content = Column(
-            new TextBlock { Text = "TempoTuneStudio", FontSize = 20, FontWeight = FontWeight.Bold },
+            new TextBlock { Text = "TempoTuneStudio", FontSize = 20, FontWeight = FontWeight.SemiBold },
             new TextBlock { Text = $"Version {typeof(Dialogs).Assembly.GetName().Version?.ToString(3)}" },
             new ScrollViewer
             {
