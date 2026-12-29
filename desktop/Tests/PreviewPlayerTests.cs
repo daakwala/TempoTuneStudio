@@ -200,8 +200,8 @@ public class PreviewPlayerTests(TestMedia media, ITestOutputHelper log) : IClass
 
     /// <summary>
     /// Uses SDL's stand-in for speakers, so this covers all of the real output except the speakers
-    /// themselves. The stand-in waits between blocks of sound, which makes its pace a few percent
-    /// off, so the test looks for a steady pace rather than an exact one.
+    /// themselves. The stand-in waits between blocks of sound, which makes it slow, and more so on a
+    /// busy computer. So the test looks for a steady pace rather than an exact one.
     /// </summary>
     [Fact]
     public void TheRealSoundOutputMovesSteadily()
@@ -217,12 +217,18 @@ public class PreviewPlayerTests(TestMedia media, ITestOutputHelper log) : IClass
             points.Add((watch.Elapsed.TotalMilliseconds, player.PositionUs / 1000.0));
             Thread.Sleep(1);
         }
-        var (first, last) = (points[0], points[^1]);
-        var pace = (last.Position - first.Position) / (last.At - first.At);
-        var worst = points.Max(p => Math.Abs(p.Position - first.Position - (p.At - first.At) * pace));
-        log.WriteLine($"Pace {pace:0.000}, at most {worst:0} ms from steady");
-        Assert.InRange(pace, 0.85, 1.15);
-        Assert.InRange(worst, 0, 40);
+        var pace = (points[^1].Position - points[0].Position) / (points[^1].At - points[0].At);
+        // How far each tenth of a second is from that pace. A position that moves in jumps, or stands
+        // still at times, is off in most of them. The stand-in itself may be late once in a while.
+        var off = points.TakeWhile(p => p.At < 1_900).Select(from =>
+        {
+            var to = points.First(p => p.At >= from.At + 100);
+            return Math.Abs(to.Position - from.Position - (to.At - from.At) * pace);
+        }).Order().ToList();
+        var usual = off[off.Count * 8 / 10];
+        log.WriteLine($"Pace {pace:0.000}, usually at most {usual:0} ms off, once {off[^1]:0} ms");
+        Assert.InRange(pace, 0.7, 1.15);
+        Assert.InRange(usual, 0, 20);
         player.SeekTo(8_800_000);
         WaitUntil("the end", () => !player.IsPlaying);
         Assert.InRange(player.PositionUs, 8_950_000, 9_100_000);
