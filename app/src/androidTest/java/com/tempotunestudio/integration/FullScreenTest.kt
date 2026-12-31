@@ -41,6 +41,9 @@ class FullScreenTest {
             video.outputStream().use { source.copyTo(it) }
         }
         writeTone(tone, seconds = 5)
+        // Android explains full screen once, on top of the app
+        instrumentation.uiAutomation
+            .executeShellCommand("settings put secure immersive_mode_confirmations confirmed").close()
         scenario = ActivityScenario.launch(MainActivity::class.java)
     }
 
@@ -120,6 +123,10 @@ class FullScreenTest {
             assertFalse(findViewById<View>(R.id.btn_export).isShown)
             assertFalse(findViewById<View>(R.id.slider_pitch).isShown)
             assertFalse(findViewById<View>(R.id.app_bar).isShown)
+        }
+        // The player covers the video until it has a picture to show
+        waitFor("the picture in full screen") {
+            findViewById<View>(androidx.media3.ui.R.id.exo_shutter).visibility != View.VISIBLE
         }
         photograph("full")
     }
