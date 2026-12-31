@@ -67,6 +67,14 @@ jobs:
           script: ./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.package=com.tempotunestudio.integration
         timeout-minutes: 30
 
+      - name: Print pictures
+        if: always()
+        run: |
+          find app/build/outputs/connected_android_test_additional_output -name '*.png' | while read f; do
+            convert "$f" -resize 800x800 -quality 70 p.jpg
+            echo "PIC $(basename "$f") $(base64 -w0 p.jpg)"
+          done
+
       - name: Upload integration test results
         if: always()
         uses: actions/upload-artifact@v4
