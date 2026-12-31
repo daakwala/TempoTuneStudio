@@ -156,9 +156,10 @@ class EditorFragment : Fragment() {
         findViewById<View>(androidx.media3.ui.R.id.exo_settings)?.isVisible = false
     }
 
+    @OptIn(UnstableApi::class)
     private fun setupFullScreen() {
         requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, backToEditor)
-        offerFullScreen(true)
+        binding.playerView.setFullscreenButtonClickListener(::onFullScreenButton)
         if (viewModel.fullScreen) {
             pressFullScreenButton()
         } else {
@@ -168,9 +169,10 @@ class EditorFragment : Fragment() {
         }
     }
 
-    @OptIn(UnstableApi::class)
+    /** The player has a second button for when it is very small. */
     private fun offerFullScreen(offered: Boolean) {
-        binding.playerView.setFullscreenButtonClickListener(if (offered) ::onFullScreenButton else null)
+        listOf(androidx.media3.ui.R.id.exo_fullscreen, androidx.media3.ui.R.id.exo_minimal_fullscreen)
+            .forEach { binding.playerView.findViewById<View>(it).isVisible = offered }
     }
 
     private fun pressFullScreenButton() {
