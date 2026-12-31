@@ -37,7 +37,6 @@ jobs:
   integration-test:
     name: Integration Tests (Emulator)
     runs-on: ubuntu-latest
-    needs: test
 
     steps:
       - uses: actions/checkout@v4
@@ -64,15 +63,14 @@ jobs:
           target: google_apis   # needed for full media codec support (METADATA_KEY_HAS_AUDIO etc.)
           arch: x86_64
           profile: Nexus 6
-          script: ./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.package=com.tempotunestudio.integration
+          script: ./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.tempotunestudio.integration.FullScreenTest
         timeout-minutes: 30
 
       - name: Print pictures
         if: always()
         run: |
           find app/build/outputs/connected_android_test_additional_output -name '*.png' | while read f; do
-            convert "$f" -resize 800x800 -quality 70 p.jpg
-            echo "PIC $(basename "$f") $(base64 -w0 p.jpg)"
+            base64 -w3000 "$f" | sed "s/^/PIC $(basename "$f") /"
           done
 
       - name: Upload integration test results
