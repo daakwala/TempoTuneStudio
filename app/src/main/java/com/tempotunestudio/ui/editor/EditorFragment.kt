@@ -10,6 +10,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
 import androidx.annotation.OptIn
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
@@ -29,11 +30,13 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
+import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.navigation.fragment.findNavController
 import com.google.android.material.chip.Chip
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.tempotunestudio.MainActivity
 import com.tempotunestudio.R
 import com.tempotunestudio.databinding.FragmentEditorBinding
 import com.tempotunestudio.databinding.ItemPresetBinding
@@ -56,6 +59,11 @@ class EditorFragment : Fragment() {
     // While comparing, the preview plays the untouched sound
     private var comparing = false
     private var playedBeforeComparing = false
+
+    private val backToEditor = object : OnBackPressedCallback(false) {
+        // The player's own button keeps track of its state, so everything goes through it
+        override fun handleOnBackPressed() = pressFullScreenButton()
+    }
 
     private val requestStorage =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -83,6 +91,7 @@ class EditorFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
 
         setupPlayer()
+        setupFullScreen()
         setupControls()
         setupPresets()
         setupCompare()
@@ -124,6 +133,15 @@ class EditorFragment : Fragment() {
                 override fun onPlaybackStateChanged(state: Int) {
                     if (state == Player.STATE_READY && _binding != null) showLength()
                 }
+
+                override fun onTracksChanged(tracks: Tracks) {
+                    // A song has nothing to show in full screen
+                    if (_binding != null && !tracks.isEmpty) {
+                        offerFullScreen(tracks.containsType(C.TRACK_TYPE_VIDEO))
+                    }
+                }
+
+                override fun onIsPlayingChanged(isPlaying: Boolean) = keepScreenOn()
             })
         }
         binding.playerView.player = player
@@ -136,6 +154,58 @@ class EditorFragment : Fragment() {
         setShowPreviousButton(false)
         setShowNextButton(false)
         findViewById<View>(androidx.media3.ui.R.id.exo_settings)?.isVisible = false
+    }
+
+    private fun setupFullScreen() {
+        requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, backToEditor)
+        offerFullScreen(true)
+        if (viewModel.fullScreen) {
+            pressFullScreenButton()
+        } else {
+            // Also undoes a sideways screen if Android stopped the app in full screen
+            showFullScreen(false)
+            (requireActivity() as MainActivity).setSideways(false)
+        }
+    }
+
+    @OptIn(UnstableApi::class)
+    private fun offerFullScreen(offered: Boolean) {
+        binding.playerView.setFullscreenButtonClickListener(if (offered) ::onFullScreenButton else null)
+    }
+
+    private fun pressFullScreenButton() {
+        binding.playerView.findViewById<View>(androidx.media3.ui.R.id.exo_fullscreen).performClick()
+    }
+
+    private fun onFullScreenButton(on: Boolean) {
+        val byUser = viewModel.fullScreen != on   // and not after the screen was rebuilt
+        viewModel.fullScreen = on
+        showFullScreen(on)
+        if (byUser) {
+            val size = player?.videoSize
+            val wide = size != null && size.width * size.pixelWidthHeightRatio > size.height
+            (requireActivity() as MainActivity).setSideways(on && wide)
+        }
+    }
+
+    private fun showFullScreen(on: Boolean) {
+        if (on) stopComparing()
+        backToEditor.isEnabled = on
+        // Leaves only the video, in both the portrait and the landscape layout
+        var part = binding.playerView.parent as View
+        while (part !== binding.root) {
+            val whole = part.parent as ViewGroup
+            whole.children.forEach { if (it !== part) it.isVisible = !on }
+            part = whole
+        }
+        showCompareButton()
+        keepScreenOn()
+        (requireActivity() as MainActivity).setFullScreen(on)
+    }
+
+    /** Nobody touches the phone while watching, so it would go dark. */
+    private fun keepScreenOn() {
+        _binding?.playerView?.keepScreenOn = viewModel.fullScreen && player?.isPlaying == true
     }
 
     /** Also called from onStart, for an error that arrived while the screen was hidden. */
@@ -276,8 +346,14 @@ class EditorFragment : Fragment() {
         showPreset()
         val edited = !Preset.ORIGINAL.matches(viewModel.pitch.value, viewModel.tempo.value)
         if (!edited) stopComparing()
-        binding.btnCompare.root.isInvisible = !edited || viewModel.localVideoPath.value == null
+        showCompareButton()
         applyPlayback()
+    }
+
+    private fun showCompareButton() {
+        val edited = !Preset.ORIGINAL.matches(viewModel.pitch.value, viewModel.tempo.value)
+        binding.btnCompare.root.isInvisible =
+            !edited || viewModel.localVideoPath.value == null || viewModel.fullScreen
     }
 
     private fun showPitch(semitones: Float) = with(binding.controls) {
@@ -477,6 +553,14 @@ class EditorFragment : Fragment() {
 
     override fun onDestroyView() {
         super.onDestroyView()
+        // Leaving for another screen, for example because the video cannot be played
+        if (viewModel.fullScreen && !requireActivity().isChangingConfigurations) {
+            viewModel.fullScreen = false
+            (requireActivity() as MainActivity).apply {
+                setFullScreen(false)
+                setSideways(false)
+            }
+        }
         dialog?.dismiss()
         dialog = null
         player?.release()

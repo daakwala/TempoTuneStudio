@@ -43,6 +43,9 @@ class EditorViewModel(private val app: Application) : AndroidViewModel(app) {
     var playbackPositionMs = 0L
     var playWhenReady = true
 
+    /** Turning a wide video sideways rebuilds the screen, so this has to outlive it. */
+    var fullScreen = false
+
     /** What to export. Kept here so that it survives a permission question. */
     var exportFormat = ExportFormat.VIDEO
 
