@@ -250,6 +250,75 @@ public sealed class MainWindowTests(TestMedia media) : IClassFixture<TestMedia>,
         Assert.Equal(99, Get<Slider>(window, "Tempo").Value);
     });
 
+    [Fact]
+    public Task AVideoFillsTheScreenAndGoesBack() => OnWindow(async window =>
+    {
+        var (button, item) = (Get<Button>(window, "FullScreenButton"), Menu(window, "Full screen"));
+        var (stage, side, header) =
+            (Get<Control>(window, "Stage"), Get<Control>(window, "Side"), Get<Control>(window, "Header"));
+        Assert.False(item.IsEnabled);
+        await window.Open(media.FlashAndBeep);
+        Assert.True(button.IsVisible && item.IsEnabled);
+        window.UpdateLayout();
+        var before = stage.Bounds;
+
+        void AssertFull(bool full)
+        {
+            window.UpdateLayout();
+            Assert.Equal(full, window.IsFullScreen);
+            Assert.Equal(full ? WindowState.FullScreen : WindowState.Maximized, window.WindowState);
+            Assert.Equal((!full, !full), (side.IsVisible, header.IsVisible));
+            if (full) Assert.Equal(window.ClientSize, stage.Bounds.Size);
+            else Assert.Equal(before, stage.Bounds);
+        }
+
+        window.WindowState = WindowState.Maximized;
+        window.UpdateLayout();
+        before = stage.Bounds;
+        window.MouseDown(CentreOf(window, button), MouseButton.Left);
+        window.MouseUp(CentreOf(window, button), MouseButton.Left);
+        AssertFull(true);
+        // The space bar pauses, although the full screen button was used last
+        window.KeyPress(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
+        window.KeyRelease(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
+        Assert.False(window.IsPlaying);
+        AssertFull(true);
+        window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+        AssertFull(false);
+
+        if (!OperatingSystem.IsMacOS())
+        {
+            window.KeyPress(Key.F11, RawInputModifiers.None, PhysicalKey.F11, null);
+            AssertFull(true);
+            window.KeyPress(Key.F11, RawInputModifiers.None, PhysicalKey.F11, null);
+            AssertFull(false);
+        }
+
+        await Click(window, "FullScreenButton");
+        AssertFull(true);
+        await window.Export(ExportFormat.Sound, media.PathOf("from full screen.m4a"));
+        AssertFull(false);
+
+        await Click(window, "FullScreenButton");
+        await window.Open(media.Make("song.m4a", "-f", "lavfi", "-i", "sine=d=1", "-c:a", "aac"));
+        AssertFull(false);
+        Assert.False(button.IsVisible || item.IsEnabled);
+    });
+
+    [Fact]
+    public Task TheBarOverAFullScreenVideoHidesUntilTheMouseMoves() => OnWindow(async window =>
+    {
+        await window.Open(media.FlashAndBeep);
+        await Click(window, "FullScreenButton");
+        var bar = Get<Control>(window, "Bar");
+        Assert.Equal(1, bar.Opacity);
+        await WaitUntil(() => bar.Opacity == 0);
+        Assert.False(bar.IsHitTestVisible);
+        window.MouseMove(new Point(100, 100));
+        Assert.Equal(1, bar.Opacity);
+        Assert.True(bar.IsHitTestVisible);
+    });
+
     [Theory]
     [InlineData(0f, 1f, "a.b (copy)")]
     [InlineData(-2f, 0.85f, "a.b (pitch -2, tempo 85%)")]

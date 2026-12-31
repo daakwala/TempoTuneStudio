@@ -1,7 +1,7 @@
 # TempoTuneStudio for desktop
 
 Plays a video or audio file while you change its pitch and tempo, estimates the key of the song, and
-exports the result as a video or as sound only. Files can be chosen, opened
+exports the result as a video or as sound only. A video can fill the screen. Files can be chosen, opened
 from other apps with "Open with", or downloaded from a link that leads straight to a media file. It is written in C# with Avalonia, and runs on
 Windows 10 and 11, macOS 14 or newer and Ubuntu 22.04 or newer. No Java is involved.
 
@@ -33,6 +33,7 @@ so the system asks first:
   Android app uses. The tests check that its results are identical.
 - `SoundOutput.cs` plays the sound with SDL.
 - `PreviewPlayer.cs` shows each picture when the sound reaches it.
+- `FullScreen.cs` lets the video fill the screen, with the timeline over it until the mouse rests.
 - `Exporter.cs` saves the result. Pictures are copied unchanged and only shown at another pace. They
   are compressed again if that would give more than 60 a second, or if MP4 players may not know them.
 - `KeyEstimator.cs` compares the notes that are heard with the usual mix of notes in each key.

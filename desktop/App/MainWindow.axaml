@@ -5,9 +5,43 @@
         Title="TempoTuneStudio" Icon="/Assets/icon.ico"
         Width="1160" Height="780" MinWidth="820" MinHeight="590" WindowStartupLocation="CenterScreen"
         Background="{DynamicResource WindowBrush}">
+  <Window.Styles>
+    <Style Selector="Grid#Main">
+      <Setter Property="Margin" Value="20,12,20,20" />
+    </Style>
+    <Style Selector="Border#Stage">
+      <Setter Property="Grid.Row" Value="1" />
+      <Setter Property="Background" Value="{DynamicResource StageBrush}" />
+      <Setter Property="CornerRadius" Value="10" />
+    </Style>
+
+    <Style Selector="Grid#Editor.full">
+      <Style Selector="^ DockPanel#Header, ^ Border#Side">
+        <Setter Property="IsVisible" Value="False" />
+      </Style>
+      <Style Selector="^ Grid#Main">
+        <Setter Property="Margin" Value="0" />
+      </Style>
+      <Style Selector="^ Border#Stage">
+        <Setter Property="Grid.Row" Value="0" />
+        <Setter Property="Grid.RowSpan" Value="3" />
+        <Setter Property="Background" Value="Black" />
+        <Setter Property="CornerRadius" Value="0" />
+      </Style>
+      <Style Selector="^ Border#Bar">
+        <Setter Property="Background" Value="#D917201D" />
+        <Setter Property="Padding" Value="20,12,20,16" />
+      </Style>
+    </Style>
+    <!-- Not made invisible, because that would take the keyboard away from the Play button -->
+    <Style Selector="Grid#Editor.idle Border#Bar">
+      <Setter Property="Opacity" Value="0" />
+      <Setter Property="IsHitTestVisible" Value="False" />
+    </Style>
+  </Window.Styles>
   <DockPanel>
     <!-- Only shown where the system has no menu bar of its own, so not on a Mac -->
-    <NativeMenuBar DockPanel.Dock="Top" />
+    <NativeMenuBar x:Name="MenuBar" DockPanel.Dock="Top" />
 
     <Panel>
       <Grid x:Name="Home" RowDefinitions="*,Auto">
@@ -58,9 +92,10 @@
                         PlayedBrush="{DynamicResource PitchLineBrush}" RestBrush="{DynamicResource TempoLineBrush}" />
       </Grid>
 
-      <Grid x:Name="Editor" IsVisible="False" ColumnDefinitions="*,340">
-        <Grid Margin="20,12,20,20" RowDefinitions="Auto,*,64,Auto" RowSpacing="14">
-          <DockPanel HorizontalSpacing="8">
+      <!-- The class "full" is on while the video fills the screen, and "idle" while the bar over it is hidden -->
+      <Grid x:Name="Editor" IsVisible="False" ColumnDefinitions="*,Auto">
+        <Grid x:Name="Main" RowDefinitions="Auto,*,Auto" RowSpacing="14">
+          <DockPanel x:Name="Header" HorizontalSpacing="8">
             <Button x:Name="BackButton" Classes="flat square" ToolTip.Tip="Back to the start screen"
                     AutomationProperties.Name="Back" Click="OnBackClick">
               <PathIcon Data="{StaticResource BackIcon}" Width="18" Height="18" />
@@ -69,7 +104,7 @@
                        TextTrimming="CharacterEllipsis" />
           </DockPanel>
 
-          <Border Grid.Row="1" Background="{DynamicResource StageBrush}" CornerRadius="10" ClipToBounds="True">
+          <Border x:Name="Stage" ClipToBounds="True" DoubleTapped="OnStageDoubleTapped">
             <Panel>
               <local:PictureView x:Name="Picture" />
               <!-- A song has no picture, so its key takes the stage -->
@@ -81,29 +116,37 @@
             </Panel>
           </Border>
 
-          <Panel x:Name="Transport" Grid.Row="2">
-            <local:Waveform x:Name="Wave" PlayedBrush="{DynamicResource InkBrush}" RestBrush="{DynamicResource WaveBrush}" />
-            <Slider x:Name="Seek" Classes="seek" AutomationProperties.Name="Position"
-                    ValueChanged="OnPositionChanged" />
-          </Panel>
+          <Border x:Name="Bar" Grid.Row="2">
+            <Grid RowDefinitions="64,Auto" RowSpacing="14">
+              <Panel x:Name="Transport">
+                <local:Waveform x:Name="Wave" PlayedBrush="{DynamicResource InkBrush}" RestBrush="{DynamicResource WaveBrush}" />
+                <Slider x:Name="Seek" Classes="seek" AutomationProperties.Name="Position"
+                        ValueChanged="OnPositionChanged" />
+              </Panel>
 
-          <Grid Grid.Row="3" ColumnDefinitions="Auto,Auto,*" ColumnSpacing="14">
-            <Button x:Name="PlayButton" Classes="main play" Click="OnPlayClick">
-              <PathIcon x:Name="PlayIcon" Data="{StaticResource PlayIcon}" />
-            </Button>
-            <StackPanel Grid.Column="1" VerticalAlignment="Center">
-              <TextBlock x:Name="Time" FontFeatures="tnum" FontWeight="SemiBold" />
-              <TextBlock x:Name="Status" Classes="caption" FontFeatures="tnum" />
-            </StackPanel>
-            <StackPanel Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center">
-              <TextBlock x:Name="KeyLine" FontWeight="SemiBold" TextWrapping="Wrap" TextAlignment="Right" />
-              <TextBlock x:Name="KeyOther" Classes="caption" TextWrapping="Wrap" TextAlignment="Right" />
-            </StackPanel>
-          </Grid>
+              <Grid Grid.Row="1" ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="14">
+                <Button x:Name="PlayButton" Classes="main play" Click="OnPlayClick">
+                  <PathIcon x:Name="PlayIcon" Data="{StaticResource PlayIcon}" />
+                </Button>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                  <TextBlock x:Name="Time" FontFeatures="tnum" FontWeight="SemiBold" />
+                  <TextBlock x:Name="Status" Classes="caption" FontFeatures="tnum" />
+                </StackPanel>
+                <StackPanel Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center">
+                  <TextBlock x:Name="KeyLine" FontWeight="SemiBold" TextWrapping="Wrap" TextAlignment="Right" />
+                  <TextBlock x:Name="KeyOther" Classes="caption" TextWrapping="Wrap" TextAlignment="Right" />
+                </StackPanel>
+                <Button x:Name="FullScreenButton" Grid.Column="3" Classes="flat square" VerticalAlignment="Center"
+                        Click="OnFullScreenClick">
+                  <PathIcon x:Name="FullScreenIcon" Data="{StaticResource FullScreenIcon}" Width="18" Height="18" />
+                </Button>
+              </Grid>
+            </Grid>
+          </Border>
         </Grid>
 
-        <Border Grid.Column="1" Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource LineBrush}"
-                BorderThickness="1,0,0,0" Padding="20,16,20,20">
+        <Border x:Name="Side" Grid.Column="1" Width="340" Background="{DynamicResource PanelBrush}"
+                BorderBrush="{DynamicResource LineBrush}" BorderThickness="1,0,0,0" Padding="20,16,20,20">
           <Grid RowDefinitions="*,Auto" RowSpacing="16">
             <Grid x:Name="Controls" RowDefinitions="*,Auto,Auto,Auto" RowSpacing="12">
               <local:TunePad x:Name="Pad" MinHeight="80" MaxHeight="320"

@@ -28,7 +28,9 @@ public sealed partial class MainWindow
             Item("Play or pause", TogglePlaying, () => IsReady, Key.P),
             Item("Back 5 seconds", () => Skip(-SkipUs), () => IsReady, Key.Left),
             Item("Forward 5 seconds", () => Skip(SkipUs), () => IsReady, Key.Right),
-            Item("Back to the start", () => player?.SeekTo(0), () => IsReady, Key.Left, shift)
+            Item("Back to the start", () => player?.SeekTo(0), () => IsReady, Key.Left, shift),
+            new NativeMenuItemSeparator(),
+            Item("Full screen", ToggleFullScreen, () => IsFullScreen || CanFillScreen, FullScreenKey)
         };
         bool CanEdit() => export == null;
         var presets = new NativeMenu();
@@ -70,8 +72,14 @@ public sealed partial class MainWindow
     private NativeMenuItem Item(string name, Func<Task> run, Func<bool> isUsable, Key key, KeyModifiers extra = 0) =>
         Item(name, () => { _ = run(); }, isUsable, key, extra);
 
+    private NativeMenuItem Item(string name, Action run, Func<bool> isUsable, Key key, KeyModifiers extra = 0)
+    {
+        var main = OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control;
+        return Item(name, run, isUsable, new KeyGesture(key, main | extra));
+    }
+
     private NativeMenuItem Item(
-        string name, Action run, Func<bool> isUsable, Key key = Key.None, KeyModifiers extra = KeyModifiers.None)
+        string name, Action run, Func<bool> isUsable, KeyGesture? gesture = null)
     {
         var item = new NativeMenuItem(name);
         void RunIfUsable()
@@ -79,10 +87,9 @@ public sealed partial class MainWindow
             if (isUsable()) run();
         }
         item.Click += (_, _) => RunIfUsable();
-        if (key != Key.None)
+        if (gesture != null)
         {
-            var main = OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control;
-            item.Gesture = new KeyGesture(key, main | extra);
+            item.Gesture = gesture;
             // A Mac's own menu bar listens for the keys. Elsewhere the menu only shows them.
             if (!OperatingSystem.IsMacOS())
             {

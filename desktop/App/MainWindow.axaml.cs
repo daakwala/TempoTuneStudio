@@ -64,6 +64,7 @@ public sealed partial class MainWindow : Window
             CloseFile();
         };
         KeyDown += OnKeyDown;
+        WatchFullScreen();
     }
 
     /// <summary>Laptops with enlarged text have little room, often no more than 1280 by 672.</summary>
@@ -286,6 +287,7 @@ public sealed partial class MainWindow : Window
             DownloadProgress.Value = downloadProgress ?? 0;
             DownloadText.Text = downloadProgress is { } done ? $"Downloading… {Math.Floor(done * 100)}%" : "Downloading…";
         }
+        UpdateFullScreen();
         if (player == null) return;
 
         if (player.TakeFrame() is { } frame) Picture.Show(frame);
@@ -328,6 +330,12 @@ public sealed partial class MainWindow : Window
 
     private void OnKeyDown(object? sender, KeyEventArgs e)
     {
+        if (e.Key == Key.Escape && IsFullScreen)
+        {
+            LeaveFullScreen();
+            e.Handled = true;
+            return;
+        }
         // Buttons use the space bar too, and have had their turn by now
         if (e.Key != Key.Space || e.KeyModifiers != KeyModifiers.None || !IsReady) return;
         TogglePlaying();
@@ -424,6 +432,7 @@ public sealed partial class MainWindow : Window
     private async Task ChooseTarget(ExportFormat format)
     {
         if (!IsReady || path == null) return;
+        LeaveFullScreen(); // the progress is shown beside the video
         Compare(false);
         player!.Pause();
         // A download has no folder of the user's to go back to
@@ -594,6 +603,8 @@ public sealed partial class MainWindow : Window
         ResetTempo.Opacity = edit.Tempo == 1 ? 0 : 1;
         ResetTempo.IsEnabled = edit.Tempo != 1;
         CompareButton.IsEnabled = IsReady && edit != Edit.None;
+        FullScreenButton.IsVisible = HasPicture;
+        if (!HasPicture || export != null) LeaveFullScreen();
 
         ExportButton.IsEnabled = IsReady;
         ExportButton.IsVisible = export == null;
